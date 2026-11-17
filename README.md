@@ -4,6 +4,14 @@ A Java and Spring Boot app that repairs event shift schedules by finding the few
 
 The current build serves the ShiftRescue home page. Java tests exercise the demo roster, complete assignment validation, and direct replacement checks. The browser workflow is planned for a later batch.
 
+## Finding a minimum repair
+
+The Java repair service accepts a roster, cancellation and locks. It filters candidates by skills, slot availability, cancellation and locks, then explores complete assignments depth first. At each step it picks the slot with the fewest legal candidates, breaking ties by slot ID. It tries the original volunteer first and uses volunteer ID order for the others.
+
+Each reassignment adds one to the number of changes from the original roster. That count can only increase, so a branch that already costs as much as the best solution can be skipped. Finishing all remaining branches proves optimality or infeasibility. Zero changes also proves optimality. An empty candidate list before search, or a locked slot whose original assignee cancelled, proves infeasibility directly.
+
+The default limits are 50,000 admitted nodes and 250 ms of monotonic elapsed time. If work is cut short, a complete candidate yields FEASIBLE_UNPROVEN and an interrupted search without a candidate yields UNFINISHED. Before returning any proposal, the service checks the complete assignment and recomputes its change count against the original roster.
+
 ## Run locally
 
 Use a Java 21 JDK. The Maven Wrapper downloads the pinned Maven distribution and build dependencies on the first run.
