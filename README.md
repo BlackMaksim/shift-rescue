@@ -2,7 +2,7 @@
 
 A Java and Spring Boot app that repairs event shift schedules by finding the fewest valid reassignments after a cancellation.
 
-The current build serves the ShiftRescue home page. Java tests exercise the demo roster, complete assignment validation, and direct replacement checks. The browser workflow is planned for a later batch.
+Open the Student Maker Fair roster, select Alex and choose **Update scenario**. Try Dev at Help desk to see the missing skill. Choose **Find repair** to preview three changed assignments. Lock Registration and run the search again to see the infeasible result. **Reset demo** restores the original six covered slots.
 
 ## Finding a minimum repair
 

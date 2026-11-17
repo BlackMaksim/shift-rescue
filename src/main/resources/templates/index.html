@@ -1,14 +1,81 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>ShiftRescue</title>
 </head>
 <body>
-    <main>
-        <h1>ShiftRescue</h1>
-        <p>Volunteer roster repair for event coordinators.</p>
-    </main>
-</body>
-</html>
+<main>
+    <header><h1>ShiftRescue</h1><h2 th:text="${event}"></h2>
+        <p>Repair a volunteer roster after a last-minute cancellation.</p>
+    </header>
+    <section th:if="${errorMessage}" role="alert"><h2>Scenario error</h2><p th:text="${errorMessage}"></p></section>
+    <form method="post" action="/scenario">
+        <h2>Scenario</h2>
+        <label for="cancelled">Volunteer who cancelled</label>
+        <select id="cancelled" name="cancelledVolunteerId">
+            <option value="">None</option>
+            <option th:each="person : ${roster.volunteers()}" th:value="${person.id()}"
+                    th:selected="${person.id() == cancelled}" th:text="${person.displayName()}"></option>
+        </select>
+        <fieldset><legend>Lock slots to their original volunteers</legend>
+            <label th:each="slot : ${roster.slots()}">
+                <input type="checkbox" name="lockedSlotIds" th:value="${slot.id()}" th:checked="${locks.contains(slot.id())}">
+                <span th:text="${slot.role()}"></span>
+            </label>
+        </fieldset>
+        <button type="submit" name="action" value="update">Update scenario</button>
+        <button type="submit" name="action" value="repair">Find repair</button>
+        <a href="/">Reset demo</a>
+        <section th:unless="${vacancies.isEmpty()}">
+            <h2>Try a direct replacement</h2>
+            <label for="vacancy">Vacant slot</label>
+            <select id="vacancy" name="vacantSlotId">
+                <option th:each="slot : ${vacancies}" th:value="${slot.id()}" th:selected="${slot.id() == selectedSlot}" th:text="${slot.role()}"></option>
+            </select>
+            <label for="candidate">Candidate</label>
+            <select id="candidate" name="candidateVolunteerId">
+                <option value="">Choose a volunteer</option>
+                <option th:each="person : ${roster.volunteers()}" th:value="${person.id()}" th:selected="${person.id() == selectedCandidate}" th:text="${person.displayName()}"></option>
+            </select>
+            <button type="submit" name="action" value="try">Try replacement</button>
+        </section>
+    </form>
+    <section th:if="${feedback}"><h2>Direct replacement result</h2>
+        <p th:each="message : ${feedback}" th:text="${message}"></p>
+    </section>
+    <section th:if="${outcome}"><h2>Repair result</h2>
+        <div th:switch="${outcome}">
+            <p th:case="'OPTIMAL'" th:text="|Minimum: ${proposal.changedSlots()} changed slots.|"></p>
+            <p th:case="'FEASIBLE_UNPROVEN'" th:text="|Found a valid repair with ${proposal.changedSlots()} changed slots. Minimum not verified.|"></p>
+            <p th:case="'INFEASIBLE'">No valid repair with these constraints.</p>
+            <p th:case="'UNFINISHED'">Search stopped before finding a valid repair.</p>
+        </div>
+        <p th:if="${reason}" th:text="${reason}"></p>
+        <p th:if="${proposal}" th:text="|Verified. ${proposal.assignment().size()} of ${roster.slots().size()} slots covered. Eligibility, locks, overlaps and change count checked.|"></p>
+    </section>
+    <section><h2>Roster</h2>
+        <p th:text="|${current.size()} of ${roster.slots().size()} slots currently covered.|"></p>
+        <table><thead><tr><th scope="col">Role</th><th scope="col">Time</th><th scope="col">Original</th>
+            <th scope="col">Current</th><th scope="col" th:if="${proposal}">Proposed</th></tr></thead>
+            <tbody><tr th:each="slot : ${roster.slots()}" th:with="id=${slot.id()},original=${roster.originalAssignment().get(id)}">
+                <th scope="row"><span th:text="${slot.role()}"></span> <small th:if="${locks.contains(id)}">Locked</small></th>
+                <td th:text="|${slot.start()}–${slot.end()}|"></td>
+                <td th:text="${roster.volunteer(original).displayName()}"></td>
+                <td th:text="${current.containsKey(id) ? roster.volunteer(current.get(id)).displayName() : 'Uncovered'}"></td>
+                <td th:if="${proposal}"><span th:text="${roster.volunteer(proposal.assignment().get(id)).displayName()}"></span>
+                    <strong th:if="${proposal.assignment().get(id) != original}">Changed</strong></td>
+            </tr></tbody>
+        </table>
+    </section>
+    <details><summary>Volunteer details</summary>
+        <table><thead><tr><th scope="col">Volunteer</th><th scope="col">Skills</th><th scope="col">Available slots</th></tr></thead>
+            <tbody><tr th:each="person : ${roster.volunteers()}"><th scope="row" th:text="${person.displayName()}"></th>
+                <td th:text="${#strings.listJoin(#lists.sort(#lists.toList(person.skills())), ', ')}"></td>
+                <td><ul><li th:each="slot : ${roster.slots()}" th:if="${person.availableSlotIds().contains(slot.id())}" th:text="${slot.role()}"></li></ul></td>
+            </tr></tbody>
+        </table>
+    </details>
+</main>
+</body></html>

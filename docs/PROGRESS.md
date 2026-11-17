@@ -1,11 +1,18 @@
 # ShiftRescue progress
 
 - Дата й режим: 2026-11-17, Codex Local.
-- Checkout: `C:/Users/chorn/OneDrive/Desktop/MadHacks/shift-rescue`. Гілка `codex/shift-rescue-mvp` від `d9689a2`.
-- Batch 3 — **DONE**. Далі Batch 4, підкрок 1 — форми MVC, перевірка полів і побудова сторінки за поточним сценарієм. Почати після «Продовжуй».
+- Checkout: `C:/Users/chorn/OneDrive/Desktop/MadHacks/shift-rescue`. Робоча гілка `main`.
+- Batch 4 — **DONE**. Далі Batch 5, підкрок 1 — адаптивне оформлення сторінки та доступність. Почати після «Продовжуй».
 - Batch 1 — **DONE**. Локальний коміт 7ae5273.
 - Зміни: точна копія плану, команди в README, Java 21 / Spring MVC / Thymeleaf, головна сторінка, інтеграційний тест, Maven Wrapper і правила для локальних файлів.
 - Версії: Temurin JDK 21.0.9 із `C:/Users/chorn/.jdks/temurin-21.0.9`, Spring Boot 4.1.2, JUnit Jupiter 6.0.3, Maven Wrapper 3.3.4 (only-script), Maven 3.10.1.
+
+## Batch 4 — перевірено
+
+- Попередній Batch 3 увійшов у main зі збереженням історії через 7978ee1.
+- GET / відображає шість слотів. POST /scenario обробляє update, try і repair. Уся форма працює без JavaScript. Reset demo повертає початковий стан.
+- Інтеграційні тести перевірили результати пошуку, підтвердження валідатора, обидва статуси перерваного пошуку, помилки 400 та 500 і збереження сценарію при помилці перевірки.
+- `.\mvnw.cmd -o -B -ntp verify` — 37 тестів пройшли, JAR зібрано. Реальний HTTP на 127.0.0.1:8080 підтвердив скасування Alex, відхилення Dev, мінімум 3, блокування Registration, успішну перевірку Hana та reset. У браузері підтверджено таблицю з шістьма зайнятими слотами. Окрема перевірка клавіатури й вузького екрана запланована на Batch 5.
 
 ## Batch 3 — перевірено
 
@@ -41,4 +48,4 @@
 - Maven Central: перший `test` завершився помилкою TLS `PKIX path building failed`. Повторні `test` і `verify` пройшли з чинним `Windows-ROOT` через `MAVEN_OPTS` поточного процесу. README містить умову й команди для повтору.
 - Maven Central опублікував SHA-512 для ZIP 3.10.1. SHA-256 у wrapper properties обчислено з ZIP після звірки з опублікованим SHA-512.
 
-Origin: `https://github.com/BlackMaksim/shift-rescue.git`. Гілку codex/shift-rescue-mvp опубліковано на origin. За вказівкою користувача коміти завершених батчів цієї гілки надалі публікуються на GitHub.
+Origin: `https://github.com/BlackMaksim/shift-rescue.git`. За вказівкою користувача коміти публікуються одразу в `origin/main`.
