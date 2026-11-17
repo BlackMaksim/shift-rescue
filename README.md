@@ -2,7 +2,7 @@
 
 A Java and Spring Boot app that repairs event shift schedules by finding the fewest valid reassignments after a cancellation.
 
-The current build serves the ShiftRescue home page. Roster validation and repair are upcoming.
+The current build serves the ShiftRescue home page. Java tests exercise the demo roster, complete assignment validation, and direct replacement checks. The browser workflow is planned for a later batch.
 
 ## Run locally
 
