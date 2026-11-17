@@ -33,4 +33,4 @@
 - Maven Central: перший `test` завершився помилкою TLS `PKIX path building failed`. Повторні `test` і `verify` пройшли з чинним `Windows-ROOT` через `MAVEN_OPTS` поточного процесу. README містить умову й команди для повтору.
 - Maven Central опублікував SHA-512 для ZIP 3.10.1. SHA-256 у wrapper properties обчислено з ZIP після звірки з опублікованим SHA-512.
 
-Origin: `https://github.com/BlackMaksim/shift-rescue.git`. Віддалених змін не виконано.
+Origin: `https://github.com/BlackMaksim/shift-rescue.git`. Гілку codex/shift-rescue-mvp опубліковано на origin. За вказівкою користувача коміти завершених батчів цієї гілки надалі публікуються на GitHub.
