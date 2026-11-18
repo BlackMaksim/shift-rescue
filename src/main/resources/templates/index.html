@@ -71,11 +71,12 @@
                 <p th:each="message : ${feedback}" th:text="${message}"></p>
             </section>
             <section class="notice" th:if="${outcome}" aria-labelledby="repair-result"
+                     th:with="slotLabel=${proposal != null and proposal.changedSlots() == 1 ? 'changed slot' : 'changed slots'}"
                      th:classappend="${outcome == 'OPTIMAL' ? 'notice-success' : 'notice-caution'}">
                 <h2 id="repair-result">Repair result</h2>
                 <div th:switch="${outcome}">
-                    <p class="outcome" th:case="'OPTIMAL'" th:text="|Minimum: ${proposal.changedSlots()} changed slots.|"></p>
-                    <p class="outcome" th:case="'FEASIBLE_UNPROVEN'" th:text="|Found a valid repair with ${proposal.changedSlots()} changed slots. Minimum not verified.|"></p>
+                    <p class="outcome" th:case="'OPTIMAL'" th:text="|Minimum: ${proposal.changedSlots()} ${slotLabel}.|"></p>
+                    <p class="outcome" th:case="'FEASIBLE_UNPROVEN'" th:text="|Found a valid repair with ${proposal.changedSlots()} ${slotLabel}. Minimum not verified.|"></p>
                     <p class="outcome" th:case="'INFEASIBLE'">No valid repair with these constraints.</p>
                     <p class="outcome" th:case="'UNFINISHED'">Search stopped before finding a valid repair.</p>
                 </div>
