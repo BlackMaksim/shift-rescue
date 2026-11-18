@@ -36,6 +36,8 @@ These are elapsed local HTTP POST times from the final sequential run. They incl
 
 ## Check before tagging v1
 
+The [coordinator session kit](pilot/COORDINATOR_SESSION.md) gives the facilitator five tasks, an answer key, a shared CSV fixture and a record for paired timings. A local HTTP dry run confirmed all five expected outcomes against the packaged pilot app and an isolated PostgreSQL database.
+
 1. Agree with a coordinator on a deidentified sample, its format and the cases to rehearse. Repeat the comparison on a physical phone and with a desktop keyboard.
 2. On the authorized private HTTPS host, verify login, owner access, secure cookies, export and restoring a backup. Give the coordinator the latest versioned CSV and agree on the fallback procedure.
 3. Record which of five scenarios the coordinator can finish unaided, and time the same incidents in ShiftRescue and in the spreadsheet. Measure click-to-result latency and how often the search runs out of time on representative rosters.

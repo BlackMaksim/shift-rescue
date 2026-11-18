@@ -1,0 +1,7 @@
+shift_id,role,start_at,end_at,required_skills,assigned_volunteer_id
+setup,Setup,2026-11-18T09:00-06:00,2026-11-18T10:00-06:00,logistics,emery
+desk,Welcome desk,2026-11-18T10:00-06:00,2026-11-18T11:00-06:00,support,ari
+checkin,Check-in,2026-11-18T10:00-06:00,2026-11-18T11:00-06:00,check-in,bo
+audio,Audio,2026-11-18T10:00-06:00,2026-11-18T11:00-06:00,av,casey
+floor,Floor support,2026-11-18T10:00-06:00,2026-11-18T11:00-06:00,floor,finn
+teardown,Teardown,2026-11-18T11:00-06:00,2026-11-18T12:00-06:00,logistics,gray

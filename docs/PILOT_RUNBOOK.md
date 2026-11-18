@@ -18,7 +18,7 @@ The pilot profile is a single-process Spring Boot app with PostgreSQL. Each conf
 4. Sign out and open **Saved events** again. The sign-in screen should appear.
 5. Give the coordinator a dated, versioned CSV as a fallback for the rehearsal. Record who owns decisions on repairs and who can recover the service. The current pilot gives each coordinator their own events.
 
-The [pilot rehearsal report](PILOT_REHEARSAL.md) includes a repeatable PowerShell check for multiple cancellations, conflicts, export and search timing on synthetic rosters.
+Use the [coordinator session kit](pilot/COORDINATOR_SESSION.md) for a facilitated rehearsal with five tasks and a spreadsheet baseline. The [pilot rehearsal report](PILOT_REHEARSAL.md) includes a repeatable PowerShell check for multiple cancellations, conflicts, export and search timing on synthetic rosters.
 
 ## Back up and restore
 
