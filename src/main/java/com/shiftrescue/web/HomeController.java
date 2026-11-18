@@ -1,5 +1,6 @@
 package com.shiftrescue.web;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -40,10 +41,12 @@ class HomeController {
             DemoRosterFactory.create(), null, 0, Set.of());
     private final RepairService repairs;
     private final Optional<EventRosterStore> events;
+    private final Optional<PilotSearchLimit> searchLimit;
 
-    HomeController(RepairService repairs, Optional<EventRosterStore> events) {
+    HomeController(RepairService repairs, Optional<EventRosterStore> events, Optional<PilotSearchLimit> searchLimit) {
         this.repairs = repairs;
         this.events = events;
+        this.searchLimit = searchLimit;
     }
 
     @Bean
@@ -52,25 +55,38 @@ class HomeController {
     }
 
     @GetMapping({"/", "/events/{eventId}"})
-    String home(@PathVariable(name = "eventId", required = false) UUID eventId, Model model) {
-        Page page = page(eventId);
+    String home(@PathVariable(name = "eventId", required = false) UUID eventId, Model model, Principal principal) {
+        String owner = PilotSecurity.owner(principal);
+        Page page = page(eventId, owner);
         populate(model, page, new Scenario(page.roster(), page.confirmedCancellations(), Set.of()));
         return "index";
     }
 
+    @GetMapping("/health")
+    ResponseEntity<Void> health() {
+        try {
+            events.ifPresent(EventRosterStore::checkConnection);
+            return ResponseEntity.noContent().build();
+        } catch (DataAccessException failure) {
+            return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).build();
+        }
+    }
+
     @GetMapping("/events")
-    String events(Model model) {
+    String events(Model model, Principal principal) {
         var repository = events.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        model.addAttribute("events", repository.recent());
+        model.addAttribute("events", repository.recent(PilotSecurity.owner(principal)));
         return "saved-events";
     }
 
     @PostMapping({"/scenario", "/events/{eventId}/scenario"})
     String scenario(@PathVariable(name = "eventId", required = false) UUID eventId,
                     @RequestParam MultiValueMap<String, String> fields, Model model, HttpServletResponse response,
-                    HttpServletRequest request) {
-        Page page = page(eventId);
+                    HttpServletRequest request, Principal principal) {
+        String owner = PilotSecurity.owner(principal);
+        Page page = page(eventId, owner);
         Roster roster = page.roster();
+        fields.remove("_csrf");
         ScenarioForm form;
         try {
             form = ScenarioForm.parse(roster, fields, page.confirmedCancellations());
@@ -92,8 +108,19 @@ class HomeController {
                     : violations.stream().map(Violation::message).toList());
         }
         if (form.action().equals("repair")) {
+            if (searchLimit.isPresent() && !searchLimit.orElseThrow().allow(owner)) {
+                response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
+                response.setHeader(HttpHeaders.RETRY_AFTER, Long.toString(PilotSearchLimit.WINDOW.toSeconds()));
+                model.addAttribute("errorMessage", "Too many repair searches. Wait 30 seconds and try again.");
+                return "index";
+            }
             try {
                 var result = repairs.repair(form.scenario());
+                if (searchLimit.isPresent()) {
+                    LOG.log(System.Logger.Level.INFO, "Request {0} repair {1}: {2} nodes, {3} ms",
+                            response.getHeader("X-Request-ID"), result.status(), result.visitedNodes(),
+                            result.elapsedNanos() / 1_000_000);
+                }
                 model.addAttribute("outcome", result.status().name());
                 model.addAttribute("reason", result.reason().orElse(null));
                 result.proposal().ifPresent(proposal -> {
@@ -103,7 +130,7 @@ class HomeController {
                         var draft = new RepairDraft(UUID.randomUUID(), page.eventId(), page.version(),
                                 form.scenario().cancelledVolunteerIds(), form.scenario().lockedSlotIds(),
                                 result.status(), proposal);
-                        request.getSession().setAttribute(DRAFT_KEY, new PendingRepair(draft, Instant.now().plusSeconds(900)));
+                        request.getSession().setAttribute(DRAFT_KEY, new PendingRepair(draft, owner, Instant.now().plusSeconds(900)));
                         model.addAttribute("repairDraftId", draft.id());
                     }
                 });
@@ -120,27 +147,29 @@ class HomeController {
 
     @PostMapping("/events/{eventId}/apply")
     String apply(@PathVariable UUID eventId, @RequestParam UUID draftId, HttpServletRequest request,
-                 HttpServletResponse response, Model model, RedirectAttributes redirect) {
+                 HttpServletResponse response, Model model, RedirectAttributes redirect, Principal principal) {
         var store = repository();
+        String owner = PilotSecurity.owner(principal);
+        saved(eventId, owner);
         var session = request.getSession(false);
         var pending = session == null ? null : (PendingRepair) session.getAttribute(DRAFT_KEY);
         if (pending == null || !pending.draft().id().equals(draftId) || !pending.draft().eventId().equals(eventId)
-                || !pending.expiresAt().isAfter(Instant.now())) {
-            return rejected(eventId, model, response, "This proposal expired or was replaced. Run the search again.");
+                || !pending.owner().equals(owner) || !pending.expiresAt().isAfter(Instant.now())) {
+            return rejected(eventId, model, response, principal, "This proposal expired or was replaced. Run the search again.");
         }
 
         try {
-            if (!store.apply(pending.draft())) {
-                return rejected(eventId, model, response, "The roster changed. Review the latest version and run the search again.");
+            if (!store.apply(pending.draft(), owner)) {
+                return rejected(eventId, model, response, principal, "The roster changed. Review the latest version and run the search again.");
             }
         } catch (EventRosterStore.RejectedRepair failure) {
-            return rejected(eventId, model, response, "The proposal failed verification. Run the search again.");
+            return rejected(eventId, model, response, principal, "The proposal failed verification. Run the search again.");
         } catch (DataAccessException | org.springframework.transaction.TransactionException failure) {
             LOG.log(System.Logger.Level.ERROR, "Could not apply repair " + draftId + " ("
                     + failure.getClass().getSimpleName() + ")");
             response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
             model.addAttribute("errorMessage", "The roster could not be saved. Run the search again.");
-            return home(eventId, model);
+            return home(eventId, model, principal);
         }
 
         redirect.addFlashAttribute("successMessage", "Repair applied. This is the updated roster.");
@@ -148,40 +177,41 @@ class HomeController {
     }
 
     @GetMapping("/events/{eventId}/history")
-    String history(@PathVariable UUID eventId, Model model) {
-        model.addAttribute("event", saved(eventId).summary());
-        model.addAttribute("history", repository().history(eventId));
+    String history(@PathVariable UUID eventId, Model model, Principal principal) {
+        String owner = PilotSecurity.owner(principal);
+        model.addAttribute("event", saved(eventId, owner).summary());
+        model.addAttribute("history", repository().history(eventId, owner));
         return "event-history";
     }
 
     @GetMapping("/events/{eventId}/export")
-    ResponseEntity<String> export(@PathVariable UUID eventId) {
-        var event = saved(eventId);
+    ResponseEntity<String> export(@PathVariable UUID eventId, Principal principal) {
+        var event = saved(eventId, PilotSecurity.owner(principal));
         String filename = "roster-" + eventId + "-v" + event.summary().version() + ".csv";
         return ResponseEntity.ok().header(HttpHeaders.CONTENT_TYPE, "text/csv; charset=UTF-8")
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"")
                 .body(EventCsv.export(event));
     }
 
-    private String rejected(UUID eventId, Model model, HttpServletResponse response, String message) {
+    private String rejected(UUID eventId, Model model, HttpServletResponse response, Principal principal, String message) {
         response.setStatus(HttpServletResponse.SC_CONFLICT);
         model.addAttribute("errorMessage", message);
-        return home(eventId, model);
+        return home(eventId, model, principal);
     }
 
     private EventRosterStore repository() {
         return events.orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    private EventRosterStore.SavedEvent saved(UUID eventId) {
-        return repository().find(eventId).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+    private EventRosterStore.SavedEvent saved(UUID eventId, String owner) {
+        return repository().find(eventId, owner).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }
 
-    private Page page(UUID eventId) {
+    private Page page(UUID eventId, String owner) {
         if (eventId == null) {
             return demo;
         }
-        var saved = saved(eventId);
+        var saved = saved(eventId, owner);
         var event = saved.summary();
         String url = "/events/" + event.id();
         String description = event.date() + " · " + event.zone() + " (" + event.offset() + ") · Version " + event.version();
@@ -212,5 +242,5 @@ class HomeController {
     private record Page(String name, String details, String resetPath, String scenarioAction, Roster roster,
                         UUID eventId, long version, Set<String> confirmedCancellations) {}
 
-    private record PendingRepair(RepairDraft draft, Instant expiresAt) {}
+    private record PendingRepair(RepairDraft draft, String owner, Instant expiresAt) {}
 }

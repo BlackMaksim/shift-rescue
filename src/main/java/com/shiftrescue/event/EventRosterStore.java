@@ -37,11 +37,11 @@ public class EventRosterStore {
     }
 
     @Transactional
-    public void create(UUID id, Preview preview) {
+    public void create(UUID id, Preview preview, String owner) {
         int inserted = jdbc.update("""
-                INSERT INTO roster_event (id, name, event_date, time_zone, offset_seconds)
-                VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING
-                """, id, preview.name(), preview.date(), preview.zone().getId(), preview.offset().getTotalSeconds());
+                INSERT INTO roster_event (id, name, event_date, time_zone, offset_seconds, owner_username)
+                VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING
+                """, id, preview.name(), preview.date(), preview.zone().getId(), preview.offset().getTotalSeconds(), owner);
         if (inserted == 0) {
             return;
         }
@@ -67,18 +67,18 @@ public class EventRosterStore {
         }
     }
 
-    public List<Summary> recent() {
+    public List<Summary> recent(String owner) {
         return jdbc.query("""
                 SELECT id, name, event_date, time_zone, offset_seconds, version
-                FROM roster_event ORDER BY created_at DESC, id LIMIT 100
-                """, (rs, row) -> summary(rs));
+                FROM roster_event WHERE owner_username = ? ORDER BY created_at DESC, id LIMIT 100
+                """, (rs, row) -> summary(rs), owner);
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Optional<SavedEvent> find(UUID id) {
+    public Optional<SavedEvent> find(UUID id, String owner) {
         var metadata = jdbc.query("""
-                SELECT id, name, event_date, time_zone, offset_seconds, version FROM roster_event WHERE id = ?
-                """, (rs, row) -> summary(rs), id);
+                SELECT id, name, event_date, time_zone, offset_seconds, version FROM roster_event WHERE id = ? AND owner_username = ?
+                """, (rs, row) -> summary(rs), id, owner);
         if (metadata.isEmpty()) {
             return Optional.empty();
         }
@@ -112,13 +112,13 @@ public class EventRosterStore {
 
     /** Compare-and-set reserves the event row until every write in this transaction has committed. */
     @Transactional
-    public boolean apply(RepairDraft draft) {
-        int reserved = jdbc.update("UPDATE roster_event SET version = version + 1 WHERE id = ? AND version = ?",
-                draft.eventId(), draft.version());
+    public boolean apply(RepairDraft draft, String owner) {
+        int reserved = jdbc.update("UPDATE roster_event SET version = version + 1 WHERE id = ? AND version = ? AND owner_username = ?",
+                draft.eventId(), draft.version(), owner);
         if (reserved == 0) {
             return false;
         }
-        var saved = find(draft.eventId()).orElseThrow();
+        var saved = find(draft.eventId(), owner).orElseThrow();
         Roster roster = saved.roster();
         var scenario = new Scenario(roster, draft.cancellations(), draft.lockedSlots());
         var proposal = draft.proposal();
@@ -150,7 +150,7 @@ public class EventRosterStore {
             statement.setObject(1, draft.id());
             statement.setObject(2, draft.eventId());
             statement.setLong(3, saved.summary().version());
-            statement.setString(4, "Local session");
+            statement.setString(4, owner.isEmpty() ? "Local session" : owner);
             statement.setString(5, draft.outcome().name());
             statement.setArray(6, connection.createArrayOf("text", cancelledNames));
             return statement;
@@ -167,13 +167,14 @@ public class EventRosterStore {
     }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<AuditEntry> history(UUID eventId) {
+    public List<AuditEntry> history(UUID eventId, String owner) {
         var revisions = jdbc.query("""
-                SELECT id, version, applied_at, actor, outcome, cancellations FROM event_repair
-                WHERE event_id = ? ORDER BY version DESC LIMIT 100
+                SELECT r.id, r.version, r.applied_at, r.actor, r.outcome, r.cancellations
+                FROM event_repair r JOIN roster_event e ON e.id = r.event_id
+                WHERE r.event_id = ? AND e.owner_username = ? ORDER BY r.version DESC LIMIT 100
                 """, (rs, row) -> new AuditEntry(rs.getObject("id", UUID.class), rs.getLong("version"),
                         rs.getObject("applied_at", OffsetDateTime.class), rs.getString("actor"),
-                        rs.getString("outcome"), arrayValues(rs, "cancellations"), List.of()), eventId);
+                        rs.getString("outcome"), arrayValues(rs, "cancellations"), List.of()), eventId, owner);
         if (revisions.isEmpty()) {
             return revisions;
         }
@@ -197,6 +198,10 @@ public class EventRosterStore {
                              List<String> cancellations, List<ShiftChange> changes) {}
 
     public record ShiftChange(String role, String previousName, String replacementName) {}
+
+    public void checkConnection() {
+        jdbc.queryForObject("SELECT 1", Integer.class);
+    }
 
     private static Summary summary(ResultSet rs) throws SQLException {
         return new Summary(rs.getObject("id", UUID.class), rs.getString("name"), rs.getObject("event_date", LocalDate.class),

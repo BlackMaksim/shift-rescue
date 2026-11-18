@@ -16,6 +16,10 @@
             <a href="/import">Import a roster</a>
             <a th:if="${canSave}" href="/events">Saved events</a>
         </nav>
+        <form class="pilot-account" th:if="${pilotAccount}" method="post" th:action="@{/logout}">
+            <span th:text="${pilotAccount}"></span>
+            <button type="submit">Sign out</button>
+        </form>
     </div>
 </header>
 <main class="frame">

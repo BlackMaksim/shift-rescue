@@ -56,7 +56,7 @@ class PostgresImportFlowTest {
         var session = (MockHttpSession) result.getRequest().getSession(false);
         UUID id = (UUID) result.getModelAndView().getModel().get("draftId");
         String event = "/events/" + id;
-        assertThat(events.find(id)).isEmpty();
+        assertThat(events.find(id, "")).isEmpty();
 
         mvc.perform(post("/import/confirm").param("draftId", id.toString()))
                 .andExpect(status().isConflict());
@@ -64,8 +64,8 @@ class PostgresImportFlowTest {
                 .andExpect(redirectedUrl(event));
         mvc.perform(post("/import/confirm").session(session).param("draftId", id.toString()))
                 .andExpect(status().isConflict());
-        assertThat(events.find(id)).isPresent();
-        assertThat(events.recent()).filteredOn(saved -> saved.id().equals(id)).hasSize(1);
+        assertThat(events.find(id, "")).isPresent();
+        assertThat(events.recent("")).filteredOn(saved -> saved.id().equals(id)).hasSize(1);
 
         mvc.perform(get(event)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Postgres integration workshop")))
@@ -91,8 +91,8 @@ class PostgresImportFlowTest {
         var invalid = new RosterCsvImport.Preview(preview.name(), preview.date(), preview.zone(), preview.offset(),
                 new Roster(shifts, preview.roster().volunteers(), preview.roster().originalAssignment()));
         UUID id = UUID.randomUUID();
-        assertThatThrownBy(() -> events.create(id, invalid)).isInstanceOf(DataAccessException.class);
-        assertThat(events.find(id)).isEmpty();
+        assertThatThrownBy(() -> events.create(id, invalid, "")).isInstanceOf(DataAccessException.class);
+        assertThat(events.find(id, "")).isEmpty();
     }
 
     @Test
@@ -107,8 +107,8 @@ class PostgresImportFlowTest {
                 .andReturn();
         UUID draftId = (UUID) page.getModelAndView().getModel().get("repairDraftId");
         var session = (MockHttpSession) page.getRequest().getSession(false);
-        assertThat(events.find(id).orElseThrow().summary().version()).isEqualTo(1);
-        assertThat(events.history(id)).isEmpty();
+        assertThat(events.find(id, "").orElseThrow().summary().version()).isEqualTo(1);
+        assertThat(events.history(id, "")).isEmpty();
 
         mvc.perform(post(event + "/apply").param("draftId", draftId.toString()))
                 .andExpect(status().isConflict());
@@ -120,7 +120,7 @@ class PostgresImportFlowTest {
                 .andExpect(status().isConflict())
                 .andExpect(content().string(containsString("The roster changed")));
 
-        var saved = events.find(id).orElseThrow();
+        var saved = events.find(id, "").orElseThrow();
         assertThat(saved.summary().version()).isEqualTo(2);
         assertThat(saved.cancellations()).containsExactly("lesia");
         assertThat(saved.roster().originalAssignment()).containsEntry("desk", "sofia");
@@ -139,9 +139,9 @@ class PostgresImportFlowTest {
                 .andExpect(content().contentType("text/csv;charset=UTF-8"))
                 .andExpect(content().string(containsString("'=Formula probe workshop,2,America/Chicago,desk")))
                 .andExpect(content().string(containsString("sofia,Софія")));
-        assertThat(events.history(id)).singleElement().satisfies(entry ->
+        assertThat(events.history(id, "")).singleElement().satisfies(entry ->
                 assertThat(entry.changes()).containsExactly(new EventRosterStore.ShiftChange("Help desk", "Леся, координатор", "Софія")));
-        assertThat(events.find(otherEvent).orElseThrow().summary().version()).isEqualTo(1);
+        assertThat(events.find(otherEvent, "").orElseThrow().summary().version()).isEqualTo(1);
     }
 
     @Test
@@ -153,16 +153,16 @@ class PostgresImportFlowTest {
         try (var pool = Executors.newFixedThreadPool(2)) {
             var left = pool.submit(() -> {
                 ready.await(5, TimeUnit.SECONDS);
-                return events.apply(first);
+                return events.apply(first, "");
             });
             var right = pool.submit(() -> {
                 ready.await(5, TimeUnit.SECONDS);
-                return events.apply(second);
+                return events.apply(second, "");
             });
             assertThat(left.get(10, TimeUnit.SECONDS)).isNotEqualTo(right.get(10, TimeUnit.SECONDS));
         }
-        assertThat(events.find(event).orElseThrow().summary().version()).isEqualTo(2);
-        assertThat(events.history(event)).hasSize(1);
+        assertThat(events.find(event, "").orElseThrow().summary().version()).isEqualTo(2);
+        assertThat(events.history(event, "")).hasSize(1);
     }
 
     @Test
@@ -171,17 +171,17 @@ class PostgresImportFlowTest {
         var valid = draft(target, UUID.randomUUID());
         var incorrect = new RepairDraft(valid.id(), target, 1L, valid.cancellations(), Set.of(),
                 valid.outcome(), new Proposal(Map.of("desk", "lesia", "registration", "danylo"), 0));
-        assertThatThrownBy(() -> events.apply(incorrect)).isInstanceOf(EventRosterStore.RejectedRepair.class);
+        assertThatThrownBy(() -> events.apply(incorrect, "")).isInstanceOf(EventRosterStore.RejectedRepair.class);
 
         UUID other = createEvent("Reserved history ID");
-        assertThat(events.apply(draft(other, valid.id()))).isTrue();
-        assertThatThrownBy(() -> events.apply(valid)).isInstanceOf(DataAccessException.class);
+        assertThat(events.apply(draft(other, valid.id()), "")).isTrue();
+        assertThatThrownBy(() -> events.apply(valid, "")).isInstanceOf(DataAccessException.class);
 
-        var saved = events.find(target).orElseThrow();
+        var saved = events.find(target, "").orElseThrow();
         assertThat(saved.summary().version()).isEqualTo(1);
         assertThat(saved.roster().originalAssignment()).containsEntry("desk", "lesia");
         assertThat(saved.cancellations()).isEmpty();
-        assertThat(events.history(target)).isEmpty();
+        assertThat(events.history(target, "")).isEmpty();
     }
 
     @Test
@@ -189,18 +189,18 @@ class PostgresImportFlowTest {
         UUID id = UUID.randomUUID();
         var roster = com.shiftrescue.demo.DemoRosterFactory.create();
         events.create(id, new RosterCsvImport.Preview("Chain workshop", java.time.LocalDate.of(2026, 11, 18),
-                java.time.ZoneId.of("America/Chicago"), java.time.ZoneOffset.ofHours(-6), roster));
+                java.time.ZoneId.of("America/Chicago"), java.time.ZoneOffset.ofHours(-6), roster), "");
         var scenario = new Scenario(roster, Set.of("alex"), Set.of());
         var result = new RepairService().repair(scenario);
         var proposal = result.proposal().orElseThrow();
         assertThat(proposal.changedSlots()).isEqualTo(3);
         assertThat(events.apply(new RepairDraft(UUID.randomUUID(), id, 1, scenario.cancelledVolunteerIds(),
-                scenario.lockedSlotIds(), result.status(), proposal))).isTrue();
+                scenario.lockedSlotIds(), result.status(), proposal), "")).isTrue();
 
-        var saved = events.find(id).orElseThrow();
+        var saved = events.find(id, "").orElseThrow();
         assertThat(saved.roster().originalAssignment()).isEqualTo(proposal.assignment());
         assertThat(saved.cancellations()).containsExactly("alex");
-        assertThat(events.history(id)).singleElement().satisfies(entry -> assertThat(entry.changes()).hasSize(3));
+        assertThat(events.history(id, "")).singleElement().satisfies(entry -> assertThat(entry.changes()).hasSize(3));
         var next = new RepairService().repair(new Scenario(saved.roster(), saved.cancellations(), Set.of()));
         assertThat(next.proposal().orElseThrow().changedSlots()).isZero();
     }
@@ -208,12 +208,12 @@ class PostgresImportFlowTest {
     private UUID createEvent(String name) throws Exception {
         UUID id = UUID.randomUUID();
         events.create(id, RosterCsvImport.preview(name, "America/Chicago",
-                bytes("volunteers"), bytes("shifts"), bytes("availability")));
+                bytes("volunteers"), bytes("shifts"), bytes("availability")), "");
         return id;
     }
 
     private RepairDraft draft(UUID eventId, UUID draftId) {
-        var saved = events.find(eventId).orElseThrow();
+        var saved = events.find(eventId, "").orElseThrow();
         var cancellations = Set.of("lesia");
         var result = new RepairService().repair(new Scenario(saved.roster(), cancellations, Set.of()));
         return new RepairDraft(draftId, eventId, saved.summary().version(), cancellations, Set.of(),

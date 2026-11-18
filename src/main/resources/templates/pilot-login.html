@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sign in · ShiftRescue</title>
+    <link rel="stylesheet" href="/shift-rescue.css">
+</head>
+<body>
+<header class="masthead">
+    <div class="frame masthead-inner">
+        <span class="wordmark-icon" aria-hidden="true"></span>
+        <h1>ShiftRescue</h1>
+    </div>
+</header>
+<main class="frame">
+    <header class="event">
+        <h2>Sign in to ShiftRescue</h2>
+        <p>Use the account provided by your pilot organizer.</p>
+    </header>
+    <form class="panel import-form login-form" method="post" th:action="@{/login}">
+        <p class="notice notice-error" role="alert" th:if="${param.error != null}">Check your username and password and try again.</p>
+        <p role="status" th:if="${param.logout != null}">You signed out.</p>
+        <div>
+            <label for="username">Username</label>
+            <input id="username" name="username" autocomplete="username" required>
+        </div>
+        <div>
+            <label for="password">Password</label>
+            <input id="password" name="password" type="password" autocomplete="current-password" required>
+        </div>
+        <button type="submit" class="primary">Sign in</button>
+    </form>
+</main>
+</body>
+</html>

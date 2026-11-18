@@ -73,7 +73,7 @@ The preview accepts at most 100 volunteers and 100 shifts for one local date and
 
 ## Save events locally with PostgreSQL
 
-Start a local PostgreSQL instance and create a dedicated database with a role that can create tables in its schema. The application runs Flyway migrations on startup. Keep this profile on loopback. User accounts and event permissions are planned for the closed pilot.
+Start a local PostgreSQL instance and create a dedicated database with a role that can create tables in its schema. The application runs Flyway migrations on startup. Use this unauthenticated profile for local development. The pilot profile adds sign-in and event ownership.
 
 In PowerShell, set the connection in the same terminal. The database and role names below are examples. Use the credentials for your local database.
 
@@ -90,10 +90,22 @@ Open [local import on port 8081](http://127.0.0.1:8081/import). Check the files 
 
 1. Open a saved event, select cancellations and choose **Find repair**. Review the saved and proposed assignments and the search status.
 2. Choose **Apply repair** within 15 minutes in the browser session that generated the proposal. When a valid proposal is available, this saves its assignments and cancellations together. Previously confirmed cancellations remain selected for future searches.
-3. Use **Change history** to see the revision, time, cancellation and assignment changes. The actor is shown as Local session until user accounts are introduced. **Download current roster CSV** exports the official saved assignments and their version.
+3. Use **Change history** to see the revision, time, cancellation and assignment changes. In the local postgres profile the actor is shown as Local session. **Download current roster CSV** exports the official saved assignments and their version.
 4. If the roster changed after the proposal was generated, the page asks you to run the search again. Repeat submissions leave the saved revision intact.
 
 The default profile supports the demo and request-scoped CSV preview without a database. To run integration tests against PostgreSQL, point the same variables at a **disposable test database**, set SHIFTRESCUE_DB_TEST to 1, and run Maven verify. Those tests create synthetic events and exercise rollback.
+
+## Run the private pilot profile
+
+Configure the same PostgreSQL connection as above. Set at least one named account in the launch environment. Index additional accounts from zero upward. Use stable lowercase usernames and a password of at least 12 characters that fits in 72 UTF-8 bytes. Accounts work on separate sets of events.
+
+```powershell
+$env:SHIFTRESCUE_PILOT_ACCOUNTS_0_USERNAME = 'coordinator'
+$env:SHIFTRESCUE_PILOT_ACCOUNTS_0_PASSWORD = (Get-Credential -UserName 'coordinator' -Message 'Pilot account').GetNetworkCredential().Password
+java -jar target/shift-rescue-0.1.0.jar --spring.profiles.active=pilot --server.port=8081
+```
+
+Open the [pilot sign-in](http://127.0.0.1:8081/login). Each event and its history, export and repair actions are scoped to the account that imported it. Old unowned events remain available in the local postgres profile. Search allows up to ten requests per account in a rolling 30-second window. GET /health returns HTTP 204 while the database is reachable. Read the [pilot runbook](docs/PILOT_RUNBOOK.md) for the HTTPS launch and recovery rehearsal.
 
 ## Code map
 

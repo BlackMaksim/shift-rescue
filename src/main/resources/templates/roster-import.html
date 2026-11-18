@@ -15,6 +15,10 @@
             <a href="/">Back to demo</a>
             <a th:if="${canSave}" href="/events">Saved events</a>
         </nav>
+        <form class="pilot-account" th:if="${pilotAccount}" method="post" th:action="@{/logout}">
+            <span th:text="${pilotAccount}"></span>
+            <button type="submit">Sign out</button>
+        </form>
     </div>
 </header>
 <main class="frame">
@@ -23,7 +27,7 @@
         <p>Check the volunteers, shifts and availability before using a new roster.</p>
     </header>
     <div class="workspace">
-        <form class="panel import-form" method="post" action="/import" enctype="multipart/form-data">
+        <form class="panel import-form" method="post" th:action="@{/import}" enctype="multipart/form-data">
             <div>
                 <label for="eventName">Event name</label>
                 <input type="text" id="eventName" name="eventName" maxlength="100" required th:value="${eventName}">
@@ -59,7 +63,7 @@
                         <p class="scenario-summary" th:text="|${preview.date()} · ${preview.zone()}|"></p>
                         <p th:unless="${draftId}">Validated preview. Uploads are discarded after this request.</p>
                         <p th:if="${draftId}">Confirm to save this roster as a new event.</p>
-                        <form th:if="${draftId}" class="confirm-import" method="post" action="/import/confirm">
+                        <form th:if="${draftId}" class="confirm-import" method="post" th:action="@{/import/confirm}">
                             <input type="hidden" name="draftId" th:value="${draftId}">
                             <button class="primary" type="submit">Save event</button>
                         </form>

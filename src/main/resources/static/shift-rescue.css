@@ -318,3 +318,9 @@ nav.page-link a { color: inherit; }
 
 .event-links { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: .65rem; font-size: .9rem; }
 .event-links a { color: var(--accent-dark); text-underline-offset: .18em; }
+
+.masthead-inner { flex-wrap: wrap; }
+.pilot-account { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .45rem; font-size: .86rem; }
+.pilot-account span { overflow-wrap: anywhere; }
+.pilot-account button { min-height: 2rem; }
+.login-form { max-width: 25rem; }

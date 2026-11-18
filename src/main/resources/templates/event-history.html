@@ -12,6 +12,10 @@
         <span class="wordmark-icon" aria-hidden="true"></span>
         <h1>ShiftRescue</h1>
         <a class="page-link" th:href="|/events/${event.id()}|">Back to roster</a>
+        <form class="pilot-account" th:if="${pilotAccount}" method="post" th:action="@{/logout}">
+            <span th:text="${pilotAccount}"></span>
+            <button type="submit">Sign out</button>
+        </form>
     </div>
 </header>
 <main class="frame">

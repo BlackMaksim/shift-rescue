@@ -8,6 +8,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.security.Principal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Optional;
@@ -43,7 +44,7 @@ class RosterImportController {
     @PostMapping(path = "/import", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     String preview(@RequestParam(defaultValue = "") String eventName,
                    @RequestParam(defaultValue = "") String timeZone,
-                   MultipartHttpServletRequest request, Model model, HttpServletResponse response) {
+                   MultipartHttpServletRequest request, Model model, HttpServletResponse response, Principal principal) {
         model.addAttribute("eventName", eventName.length() <= 100 ? eventName : "");
         model.addAttribute("timeZone", timeZone.length() <= 100 ? timeZone : "");
         try {
@@ -53,7 +54,7 @@ class RosterImportController {
                     read(request, "availability", "availability.csv"));
             model.addAttribute("preview", preview);
             if (events.isPresent()) {
-                var draft = new Draft(UUID.randomUUID(), preview, Instant.now().plus(DRAFT_LIFETIME));
+                var draft = new Draft(UUID.randomUUID(), preview, PilotSecurity.owner(principal), Instant.now().plus(DRAFT_LIFETIME));
                 HttpSession session = request.getSession();
                 synchronized (WebUtils.getSessionMutex(session)) {
                     session.setAttribute(DRAFT_KEY, draft);
@@ -68,21 +69,22 @@ class RosterImportController {
     }
 
     @PostMapping("/import/confirm")
-    String confirm(@RequestParam UUID draftId, HttpServletRequest request, Model model, HttpServletResponse response) {
+    String confirm(@RequestParam UUID draftId, HttpServletRequest request, Model model, HttpServletResponse response, Principal principal) {
         if (events.isEmpty()) {
             response.setStatus(HttpServletResponse.SC_NOT_FOUND);
             return form(model);
         }
+        String owner = PilotSecurity.owner(principal);
         HttpSession session = request.getSession(false);
         Draft draft = session == null ? null : (Draft) session.getAttribute(DRAFT_KEY);
-        if (draft == null || !draft.id().equals(draftId) || !draft.expiresAt().isAfter(Instant.now())) {
+        if (draft == null || !draft.id().equals(draftId) || !draft.owner().equals(owner) || !draft.expiresAt().isAfter(Instant.now())) {
             response.setStatus(HttpServletResponse.SC_CONFLICT);
             model.addAttribute("errorMessage", "This preview expired or was replaced. Check the files again before saving.");
             return form(model);
         }
 
         try {
-            events.orElseThrow().create(draft.id(), draft.preview());
+            events.orElseThrow().create(draft.id(), draft.preview(), owner);
         } catch (DataAccessException | TransactionException failure) {
             LOG.log(System.Logger.Level.ERROR, "Could not save imported event " + draftId + " ("
                     + failure.getClass().getSimpleName() + ")");
@@ -117,7 +119,7 @@ class RosterImportController {
         }
     }
 
-    private record Draft(UUID id, Preview preview, Instant expiresAt) {}
+    private record Draft(UUID id, Preview preview, String owner, Instant expiresAt) {}
 
     private static final class UploadProblem extends RuntimeException {
         UploadProblem(String message) {
