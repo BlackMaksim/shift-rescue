@@ -14,6 +14,7 @@ import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.dao.DataAccessException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.TransactionException;
@@ -45,6 +46,7 @@ class RosterImportController {
     String preview(@RequestParam(defaultValue = "") String eventName,
                    @RequestParam(defaultValue = "") String timeZone,
                    MultipartHttpServletRequest request, Model model, HttpServletResponse response, Principal principal) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
         model.addAttribute("eventName", eventName.length() <= 100 ? eventName : "");
         model.addAttribute("timeZone", timeZone.length() <= 100 ? timeZone : "");
         try {
@@ -53,14 +55,12 @@ class RosterImportController {
                     read(request, "shifts", "shifts.csv"),
                     read(request, "availability", "availability.csv"));
             model.addAttribute("preview", preview);
-            if (events.isPresent()) {
-                var draft = new Draft(UUID.randomUUID(), preview, PilotSecurity.owner(principal), Instant.now().plus(DRAFT_LIFETIME));
-                HttpSession session = request.getSession();
-                synchronized (WebUtils.getSessionMutex(session)) {
-                    session.setAttribute(DRAFT_KEY, draft);
-                }
-                model.addAttribute("draftId", draft.id());
+            var draft = new Draft(UUID.randomUUID(), preview, PilotSecurity.owner(principal), Instant.now().plus(DRAFT_LIFETIME));
+            HttpSession session = request.getSession();
+            synchronized (WebUtils.getSessionMutex(session)) {
+                session.setAttribute(DRAFT_KEY, draft);
             }
+            model.addAttribute("draftId", draft.id());
         } catch (InvalidImport | UploadProblem failure) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             model.addAttribute("errorMessage", failure.getMessage());
@@ -76,8 +76,8 @@ class RosterImportController {
         }
         String owner = PilotSecurity.owner(principal);
         HttpSession session = request.getSession(false);
-        Draft draft = session == null ? null : (Draft) session.getAttribute(DRAFT_KEY);
-        if (draft == null || !draft.id().equals(draftId) || !draft.owner().equals(owner) || !draft.expiresAt().isAfter(Instant.now())) {
+        Draft draft = validDraft(session, draftId, owner);
+        if (draft == null) {
             response.setStatus(HttpServletResponse.SC_CONFLICT);
             model.addAttribute("errorMessage", "This preview expired or was replaced. Check the files again before saving.");
             return form(model);
@@ -101,6 +101,19 @@ class RosterImportController {
             }
         }
         return "redirect:/events/" + draft.id();
+    }
+
+    static Optional<Preview> findPreview(HttpSession session, UUID draftId, String owner) {
+        return Optional.ofNullable(validDraft(session, draftId, owner)).map(Draft::preview);
+    }
+
+    private static Draft validDraft(HttpSession session, UUID draftId, String owner) {
+        Draft draft = session == null ? null : (Draft) session.getAttribute(DRAFT_KEY);
+        if (draft == null || !draft.id().equals(draftId) || !draft.owner().equals(owner)
+                || !draft.expiresAt().isAfter(Instant.now())) {
+            return null;
+        }
+        return draft;
     }
 
     private byte[] read(MultipartHttpServletRequest request, String field, String fileName) {

@@ -61,9 +61,13 @@
                     <div>
                         <h2 id="preview-title" th:text="${preview.name()}"></h2>
                         <p class="scenario-summary" th:text="|${preview.date()} · ${preview.zone()}|"></p>
-                        <p th:unless="${draftId}">Validated preview. Uploads are discarded after this request.</p>
-                        <p th:if="${draftId}">Confirm to save this roster as a new event.</p>
-                        <form th:if="${draftId}" class="confirm-import" method="post" th:action="@{/import/confirm}">
+                        <p th:unless="${canSave}">Try repairs using this roster for up to 15 minutes in this browser.</p>
+                        <p th:if="${canSave}">Confirm to save this roster as a new event.</p>
+                        <form th:unless="${canSave}" class="confirm-import" method="get"
+                              th:action="@{/import/try/{id}(id=${draftId})}">
+                            <button class="primary" type="submit">Try this roster</button>
+                        </form>
+                        <form th:if="${canSave}" class="confirm-import" method="post" th:action="@{/import/confirm}">
                             <input type="hidden" name="draftId" th:value="${draftId}">
                             <button class="primary" type="submit">Save event</button>
                         </form>

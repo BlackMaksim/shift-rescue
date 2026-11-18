@@ -56,10 +56,14 @@ class HomeController {
 
     @GetMapping({"/", "/events/{eventId}"})
     String home(@PathVariable(name = "eventId", required = false) UUID eventId, Model model, Principal principal) {
-        String owner = PilotSecurity.owner(principal);
-        Page page = page(eventId, owner);
-        populate(model, page, new Scenario(page.roster(), page.confirmedCancellations(), Set.of()));
-        return "index";
+        return render(page(eventId, PilotSecurity.owner(principal)), model);
+    }
+
+    @GetMapping("/import/try/{importId}")
+    String tryImport(@PathVariable UUID importId, Model model, HttpServletRequest request,
+                     HttpServletResponse response, Principal principal) {
+        Page page = importedPage(importId, PilotSecurity.owner(principal), request, response);
+        return page == null ? unavailableImport(model, response) : render(page, model);
     }
 
     @GetMapping("/health")
@@ -79,12 +83,16 @@ class HomeController {
         return "saved-events";
     }
 
-    @PostMapping({"/scenario", "/events/{eventId}/scenario"})
+    @PostMapping({"/scenario", "/events/{eventId}/scenario", "/import/try/{importId}/scenario"})
     String scenario(@PathVariable(name = "eventId", required = false) UUID eventId,
+                    @PathVariable(name = "importId", required = false) UUID importId,
                     @RequestParam MultiValueMap<String, String> fields, Model model, HttpServletResponse response,
                     HttpServletRequest request, Principal principal) {
         String owner = PilotSecurity.owner(principal);
-        Page page = page(eventId, owner);
+        Page page = importId == null ? page(eventId, owner) : importedPage(importId, owner, request, response);
+        if (page == null) {
+            return unavailableImport(model, response);
+        }
         Roster roster = page.roster();
         fields.remove("_csrf");
         ScenarioForm form;
@@ -137,7 +145,7 @@ class HomeController {
             } catch (RuntimeException failure) {
                 LOG.log(System.Logger.Level.ERROR, "Could not produce a verified repair.", failure);
                 response.setStatus(500);
-                model.addAttribute("errorMessage", eventId == null
+                model.addAttribute("errorMessage", page.details().isEmpty()
                         ? "The repair could not be verified. Try again or reset the demo."
                         : "The repair could not be verified. Try again or reset the scenario.");
             }
@@ -216,6 +224,30 @@ class HomeController {
         String url = "/events/" + event.id();
         String description = event.date() + " · " + event.zone() + " (" + event.offset() + ") · Version " + event.version();
         return new Page(event.name(), description, url, url + "/scenario", saved.roster(), event.id(), event.version(), saved.cancellations());
+    }
+
+    private Page importedPage(UUID importId, String owner, HttpServletRequest request, HttpServletResponse response) {
+        response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
+        if (events.isPresent()) {
+            return null;
+        }
+        String url = "/import/try/" + importId;
+        return RosterImportController.findPreview(request.getSession(false), importId, owner)
+                .map(preview -> new Page(preview.name(), preview.date() + " · " + preview.zone()
+                        + " · Temporary import", url, url + "/scenario", preview.roster(), null, 0, Set.of()))
+                .orElse(null);
+    }
+
+    private String unavailableImport(Model model, HttpServletResponse response) {
+        response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+        model.addAttribute("canSave", events.isPresent());
+        model.addAttribute("errorMessage", "This import is no longer available in this browser. Check the files again.");
+        return "roster-import";
+    }
+
+    private String render(Page page, Model model) {
+        populate(model, page, new Scenario(page.roster(), page.confirmedCancellations(), Set.of()));
+        return "index";
     }
 
     private void populate(Model model, Page page, Scenario scenario) {

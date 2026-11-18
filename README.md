@@ -59,7 +59,7 @@ The app runs on loopback. The repair screen uses a fixed demo roster. Select any
 
 ## Check a CSV roster
 
-Open **Import a roster**, enter an event name and time zone, and choose the three CSV files. **Check files** validates the roster and renders a preview with assignment counts. In demo mode the preview lasts for the request. The PostgreSQL profile adds an explicit Save event step.
+Open **Import a roster**, enter an event name and time zone, and choose the three CSV files. **Check files** validates the roster and renders a preview with assignment counts. In demo mode, choose **Try this roster** to run the repair tools on the uploaded data for up to 15 minutes in the same browser. **Reset scenario** clears the selected cancellations and locks for that roster. The PostgreSQL profile offers **Save event** for versioned rosters, confirmation and export.
 
 Download the example files from the import page and use America/Chicago. Each file must be UTF-8 and at most 128 KiB. Keep the column order shown in the examples. Use stable IDs in place of row numbers and separate multiple skills with a pipe character.
 
