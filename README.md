@@ -84,7 +84,14 @@ $env:SHIFTRESCUE_DB_PASSWORD = (Get-Credential -UserName $env:SHIFTRESCUE_DB_USE
 java -jar target/shift-rescue-0.1.0.jar --spring.profiles.active=postgres --server.port=8081
 ```
 
-Open [local import on port 8081](http://127.0.0.1:8081/import). Check the files and review the assignments, then choose **Save event** within 15 minutes in the same browser session. The validated roster is saved as a new version-1 event. Open **Saved events** to return to it after restarting the app. Its repair screen previews proposals against that event's assignments. Change approval and the assignment history come in a later increment.
+Open [local import on port 8081](http://127.0.0.1:8081/import). Check the files and review the assignments, then choose **Save event** within 15 minutes in the same browser session. The validated roster is saved as a new version-1 event. Open **Saved events** to return to it after restarting the app. Its repair screen previews proposals against that event's saved assignments.
+
+### Apply a reviewed repair
+
+1. Open a saved event, select cancellations and choose **Find repair**. Review the saved and proposed assignments and the search status.
+2. Choose **Apply repair** within 15 minutes in the browser session that generated the proposal. When a valid proposal is available, this saves its assignments and cancellations together. Previously confirmed cancellations remain selected for future searches.
+3. Use **Change history** to see the revision, time, cancellation and assignment changes. The actor is shown as Local session until user accounts are introduced. **Download current roster CSV** exports the official saved assignments and their version.
+4. If the roster changed after the proposal was generated, the page asks you to run the search again. Repeat submissions leave the saved revision intact.
 
 The default profile supports the demo and request-scoped CSV preview without a database. To run integration tests against PostgreSQL, point the same variables at a **disposable test database**, set SHIFTRESCUE_DB_TEST to 1, and run Maven verify. Those tests create synthetic events and exercise rollback.
 

@@ -84,8 +84,8 @@ class ScenarioRoutesTest {
         mvc.perform(scenario("repair", "alex", "farah")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Minimum: 4 changed slots.")))
                 .andExpect(content().string(containsString("Verified. 6 of 6 slots covered.")))
-                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"alex\" checked.*")))
-                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"farah\" checked.*")))
+                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"alex\"\\s+checked.*")))
+                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"farah\"\\s+checked.*")))
                 .andExpect(model().attribute("cancelledIds", java.util.Set.of("alex", "farah")));
         mvc.perform(scenario("repair", "alex", "bea")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("No valid repair with these constraints.")))

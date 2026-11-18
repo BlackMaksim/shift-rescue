@@ -315,3 +315,6 @@ nav.page-link a { color: inherit; }
 .event-list { list-style: none; padding: 0; margin: 0; }
 .event-list li + li { border-top: 1px solid var(--line); margin-top: .65rem; padding-top: .65rem; }
 .event-list li span { display: block; }
+
+.event-links { display: flex; flex-wrap: wrap; gap: .8rem; margin-top: .65rem; font-size: .9rem; }
+.event-links a { color: var(--accent-dark); text-underline-offset: .18em; }

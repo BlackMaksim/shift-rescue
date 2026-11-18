@@ -23,6 +23,10 @@
         <h2 th:text="${event}"></h2>
         <p th:if="${eventDetails.isEmpty()}">Repair a volunteer roster after a last-minute cancellation.</p>
         <p th:unless="${eventDetails.isEmpty()}" th:text="${eventDetails}"></p>
+        <nav th:if="${eventId}" class="event-links" aria-label="Event records">
+            <a th:href="|/events/${eventId}/history|">Change history</a>
+            <a th:href="|/events/${eventId}/export|">Download current roster CSV</a>
+        </nav>
     </header>
 
     <div class="workspace">
@@ -33,8 +37,9 @@
                 <div class="checkbox-options">
                     <label th:each="person : ${roster.volunteers()}">
                         <input type="checkbox" name="cancelledVolunteerId" th:value="${person.id()}"
-                               th:checked="${cancelledIds.contains(person.id())}">
+                               th:checked="${cancelledIds.contains(person.id())}" th:disabled="${confirmedCancellations.contains(person.id())}">
                         <span th:text="${person.displayName()}"></span>
+                        <small class="tag tag-lock" th:if="${confirmedCancellations.contains(person.id())}">Confirmed</small>
                     </label>
                 </div>
             </fieldset>
@@ -71,6 +76,7 @@
         </form>
 
         <div class="schedule">
+            <p th:if="${successMessage}" class="notice notice-success" role="status" th:text="${successMessage}"></p>
             <section class="notice notice-error" th:if="${errorMessage}" role="alert">
                 <h2>Scenario error</h2>
                 <p th:text="${errorMessage}"></p>
@@ -91,6 +97,10 @@
                 </div>
                 <p th:if="${reason}" th:text="${reason}"></p>
                 <p th:if="${proposal}" th:text="|Verified. ${proposal.assignment().size()} of ${roster.slots().size()} slots covered. Eligibility, locks, overlaps and change count checked.|"></p>
+                <form class="confirm-import" th:if="${repairDraftId}" method="post" th:action="|/events/${eventId}/apply|">
+                    <input type="hidden" name="draftId" th:value="${repairDraftId}">
+                    <button class="primary" type="submit">Apply repair</button>
+                </form>
             </section>
 
             <section class="panel roster" id="roster" tabindex="-1" aria-labelledby="roster-heading">
@@ -105,7 +115,7 @@
                 <div class="table-scroll" tabindex="0" role="region" aria-label="Roster table">
                     <table>
                         <thead><tr>
-                            <th scope="col">Role</th><th scope="col">Time</th><th scope="col">Original</th>
+                            <th scope="col">Role</th><th scope="col">Time</th><th scope="col" th:text="${eventId == null ? 'Original' : 'Saved'}"></th>
                             <th scope="col">Current</th><th scope="col" th:if="${proposal}">Proposed</th>
                         </tr></thead>
                         <tbody>

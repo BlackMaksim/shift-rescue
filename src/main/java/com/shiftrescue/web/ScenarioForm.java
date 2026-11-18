@@ -12,12 +12,12 @@ record ScenarioForm(String action, Scenario scenario, String slotId, String cand
     private static final Set<String> FIELDS = Set.of("action", "cancelledVolunteerId", "lockedSlotIds",
             "vacantSlotId", "candidateVolunteerId");
 
-    static ScenarioForm parse(Roster roster, MultiValueMap<String, String> fields) {
+    static ScenarioForm parse(Roster roster, MultiValueMap<String, String> fields, Set<String> confirmedCancellations) {
         if (!FIELDS.containsAll(fields.keySet())) {
             throw new InvalidForm("Unknown form field.");
         }
         for (var values : fields.values()) {
-            if (values.size() > 32 || values.stream().anyMatch(value -> value.length() > 64)) {
+            if (values.size() > 100 || values.stream().anyMatch(value -> value.length() > 64)) {
                 throw new InvalidForm("The submitted selection is too large.");
             }
         }
@@ -40,6 +40,7 @@ record ScenarioForm(String action, Scenario scenario, String slotId, String cand
                 throw new InvalidForm("Choose each locked slot once from the roster.");
             }
         }
+        cancellations.addAll(confirmedCancellations);
         Scenario scenario = new Scenario(roster, cancellations, locks);
         if (!action.equals("try")) {
             return new ScenarioForm(action, scenario, "", "");
