@@ -7,10 +7,14 @@ Local rehearsal on November 18, 2026 with Java 21.0.9, PostgreSQL 17.12 and the 
 Start a pilot instance with a dedicated rehearsal database and a test coordinator. Follow the [pilot runbook](PILOT_RUNBOOK.md) for startup and health checks. Run the script from the repository root in PowerShell 7.
 
 ```powershell
-.\scripts\Invoke-PilotRehearsal.ps1 -BaseUrl http://127.0.0.1:8081 -Credential (Get-Credential)
+$pilotCoordinator = Get-Credential -Message 'Rehearsal coordinator'
+$pilotObserver = Get-Credential -Message 'Separate rehearsal account'
+.\scripts\Invoke-PilotRehearsal.ps1 -BaseUrl http://127.0.0.1:8081 -Credential $pilotCoordinator -ObserverCredential $pilotObserver
 ```
 
-The script signs in twice as the test coordinator, creates four events and times seven search requests. It prints one request ID per search, which the operator can match to server logs. Each invocation leaves four uniquely named events in the rehearsal database. Use a separate database for each rehearsal environment.
+The script checks health, signs in twice as the test coordinator, creates four events and times seven searches. It checks that a submission without a CSRF token returns HTTP 403, then verifies sign-out. A separate observer account checks that the coordinator’s event is absent from the list and that its roster, history and export return HTTP 404 after a repair has been saved. Omit `-ObserverCredential` for a single-account run.
+
+The login check uses the supplied origin and verifies the signed-in session cookie. The cookie must be `HttpOnly` and `SameSite=Lax`. When the base URL uses HTTPS, the cookie must also be `Secure`. Run with the actual private HTTPS URL and a trusted certificate when testing that host. Each invocation creates four uniquely named events in the dedicated rehearsal database and prints a request ID per search for the operator’s logs.
 
 ## What passed
 

@@ -2,7 +2,8 @@
 [CmdletBinding()]
 param(
     [uri] $BaseUrl = 'http://127.0.0.1:8081',
-    [Parameter(Mandatory)] [PSCredential] $Credential
+    [Parameter(Mandatory)] [PSCredential] $Credential,
+    [PSCredential] $ObserverCredential
 )
 
 $ErrorActionPreference = 'Stop'
@@ -11,6 +12,9 @@ if (!$BaseUrl.IsAbsoluteUri -or $BaseUrl.AbsolutePath -ne '/' -or $BaseUrl.UserI
     throw 'Use the root URL of the rehearsal instance over loopback HTTP or HTTPS.'
 }
 $origin = $BaseUrl.GetLeftPart([UriPartial]::Authority)
+if ($ObserverCredential -and $ObserverCredential.UserName -ieq $Credential.UserName) {
+    throw 'Use a different test account for the observer.'
+}
 $tempPath = Join-Path ([IO.Path]::GetTempPath()) "shiftrescue-csv-$([guid]::NewGuid().ToString('N'))"
 $run = [guid]::NewGuid().ToString('N').Substring(0, 8)
 $measurements = [System.Collections.Generic.List[object]]::new()
@@ -22,16 +26,55 @@ function Read-HiddenField($page, [string] $name) {
     [Net.WebUtility]::HtmlDecode($match.Groups[1].Value)
 }
 
-function Open-PilotSession {
+function Open-PilotSession([PSCredential] $account) {
     $session = [Microsoft.PowerShell.Commands.WebRequestSession]::new()
-    $signIn = Invoke-WebRequest "$origin/login" -WebSession $session -TimeoutSec 10
-    $result = Invoke-WebRequest "$origin/login" -Method Post -WebSession $session -TimeoutSec 10 -Body @{
-        username = $Credential.UserName
-        password = $Credential.GetNetworkCredential().Password
+    $signIn = Invoke-WebRequest "$origin/login" -WebSession $session -TimeoutSec 10 -MaximumRedirection 0
+    $result = Invoke-WebRequest "$origin/login" -Method Post -WebSession $session -TimeoutSec 10 `
+        -MaximumRedirection 0 -SkipHttpErrorCheck -ErrorAction SilentlyContinue -Body @{
+        username = $account.UserName
+        password = $account.GetNetworkCredential().Password
         _csrf = Read-HiddenField $signIn '_csrf'
     }
-    if (!$result.Content.Contains('<h2>Saved events</h2>')) { throw 'Pilot sign-in failed.' }
+    $location = [string]($result.Headers['Location'] -join '')
+    if ($result.StatusCode -ne 302 -or !$location -or [uri]::new($BaseUrl, $location).AbsoluteUri -ne "$origin/events") {
+        throw 'Pilot sign-in did not redirect to the saved events page on this instance.'
+    }
+    $index = Invoke-WebRequest "$origin/events" -WebSession $session -TimeoutSec 10 -MaximumRedirection 0
+    if (!$index.Content.Contains('<h2>Saved events</h2>')) { throw 'Pilot sign-in failed.' }
+
+    $cookie = $session.Cookies.GetCookies($BaseUrl)['JSESSIONID']
+    $sessionHeaders = $result.Headers['Set-Cookie'] | Where-Object { $_ -match '^JSESSIONID=' }
+    if (!$cookie -or !$cookie.HttpOnly -or !($sessionHeaders -match '(?:^|;\s*)SameSite=Lax(?:;|$)')) {
+        throw 'The signed-in session cookie must be HttpOnly and use SameSite=Lax.'
+    }
+    if ($BaseUrl.Scheme -eq 'https' -and !$cookie.Secure) {
+        throw 'The signed-in session cookie must be Secure on HTTPS.'
+    }
+    $session.MaximumRedirection = 5
     return $session
+}
+
+function Confirm-OwnerIsolation($observer, $event) {
+    $index = Invoke-WebRequest "$origin/events" -WebSession $observer -TimeoutSec 10 -MaximumRedirection 0
+    $path = ([uri] $event.Path).AbsolutePath
+    if ($index.Content.Contains($path)) { throw 'The observer can see a roster owned by a different account.' }
+
+    foreach ($target in @($event.Path, "$($event.Path)/history", "$($event.Path)/export")) {
+        $response = Invoke-WebRequest $target -WebSession $observer -TimeoutSec 10 -MaximumRedirection 0 -SkipHttpErrorCheck
+        if ($response.StatusCode -ne 404) { throw 'A foreign roster, its history or its export did not return 404.' }
+    }
+}
+
+function Confirm-PilotLogout($session) {
+    $index = Invoke-WebRequest "$origin/events" -WebSession $session -TimeoutSec 10 -MaximumRedirection 0
+    $signedOut = Invoke-WebRequest "$origin/logout" -Method Post -WebSession $session -TimeoutSec 10 -MaximumRedirection 1 -Body @{
+        _csrf = Read-HiddenField $index '_csrf'
+    }
+    if (!$signedOut.Content.Contains('You signed out.')) { throw 'The pilot did not confirm sign-out.' }
+    $restricted = Invoke-WebRequest "$origin/events" -WebSession $session -TimeoutSec 10 -MaximumRedirection 1
+    if (!$restricted.Content.Contains('<h2>Sign in to ShiftRescue</h2>')) {
+        throw 'Saved events still opened after sign-out.'
+    }
 }
 
 function New-ChainRoster([int] $blocks) {
@@ -140,10 +183,12 @@ function Search-RehearsalEvent($session, $event, [string] $label, [string[]] $ca
     if (!$expected -and $result -eq 'OPTIMAL' -and $response.Content -notmatch 'Minimum: 3 changed slots') {
         throw "$label proved an unexpected minimum."
     }
+    $requestId = $response.Headers['X-Request-ID'] -join ','
+    if (!$requestId) { throw "Missing request ID for $label." }
     $measurements.Add([pscustomobject]@{
         Scenario=$label; Slots=$event.Size; Volunteers=$event.Volunteers; Result=$result
         Milliseconds=[math]::Round($watch.Elapsed.TotalMilliseconds, 1)
-        RequestId=($response.Headers['X-Request-ID'] -join ',')
+        RequestId=$requestId
     })
     return $response
 }
@@ -157,14 +202,23 @@ function Apply-RehearsalRepair($session, $event, $proposal) {
 
 New-Item -ItemType Directory -Path $tempPath | Out-Null
 try {
-    $operator = Open-PilotSession
-    $secondSession = Open-PilotSession
+    $health = Invoke-WebRequest "$origin/health" -TimeoutSec 10 -MaximumRedirection 0
+    if ($health.StatusCode -ne 204 -or !$health.Headers['X-Request-ID']) {
+        throw 'Expected health HTTP 204 and a pilot request ID.'
+    }
+    $operator = Open-PilotSession $Credential
+    $secondSession = Open-PilotSession $Credential
+    $observer = $null
+    if ($ObserverCredential) { $observer = Open-PilotSession $ObserverCredential }
     $small = Import-RehearsalEvent $operator '18 shifts' (New-ChainRoster 6)
     $medium = Import-RehearsalEvent $operator '54 shifts' (New-ChainRoster 18)
     $large = Import-RehearsalEvent $operator '96 shifts' (New-ChainRoster 32)
     $dense = Import-RehearsalEvent $operator '48 simultaneous shifts' (New-DenseRoster)
 
     $page = Invoke-WebRequest $small.Path -WebSession $operator -TimeoutSec 10
+    $missingCsrf = Invoke-WebRequest "$($small.Path)/scenario" -Method Post -WebSession $operator `
+        -TimeoutSec 10 -SkipHttpErrorCheck -Body @{ action = 'update' }
+    if ($missingCsrf.StatusCode -ne 403) { throw 'A scenario submission without CSRF was accepted.' }
     $invalidSlot = Invoke-WebRequest "$($small.Path)/scenario" -Method Post -WebSession $operator -TimeoutSec 10 -SkipHttpErrorCheck -Body @{
         action = 'try'
         cancelledVolunteerId = 'a01'
@@ -199,11 +253,21 @@ try {
     if ($rows.Count -ne 18 -or ($rows.version | Where-Object { $_ -ne '2' }) -or $desk.assigned_volunteer_id -ne 'b01') {
         throw 'The export does not match the approved version and assignment.'
     }
+    if ($observer) { Confirm-OwnerIsolation $observer $small }
 
     $null = Search-RehearsalEvent $operator $medium 'Two cancellations' @('a01','a02') -expected OPTIMAL -cost 6
     $null = Search-RehearsalEvent $operator $large 'Two cancellations at import scale' @('a01','a02') -expected OPTIMAL -cost 6
     $null = Search-RehearsalEvent $operator $large 'Registration locked' @('a01') @('reg01') -expected INFEASIBLE
     $null = Search-RehearsalEvent $operator $dense 'Dense availability' @('p01','p02','p03')
+    Confirm-PilotLogout $operator
+    Confirm-PilotLogout $secondSession
+    if ($observer) {
+        Confirm-PilotLogout $observer
+        Write-Host 'Account isolation passed for the saved events list, roster, history and CSV.'
+    } else {
+        Write-Host 'Provide -ObserverCredential to check isolation with a second account.'
+    }
+    Write-Host 'Pilot health, session cookies, CSRF and sign-out passed.'
     $measurements
     Write-Host "Rehearsal $run passed. The four synthetic events remain in the rehearsal database."
 } finally {
