@@ -284,3 +284,27 @@ tbody th { font-weight: 650; }
     .checkbox-options label { min-height: 2.75rem; }
     th, td { padding-inline: .65rem; }
 }
+
+.page-link {
+    margin-inline-start: auto;
+    color: var(--accent-dark);
+    text-underline-offset: .18em;
+    font-size: .9rem;
+}
+
+.import-form, .import-guide { padding: 1.15rem; }
+.import-form { display: grid; gap: .9rem; min-width: 0; }
+.import-form label { display: block; margin-bottom: .25rem; }
+
+.import-form input {
+    display: block;
+    width: 100%;
+    padding: .45rem;
+    border: 1px solid #8792a8;
+    border-radius: .5rem;
+    color: var(--ink);
+    font: inherit;
+}
+
+.import-guide p { margin-top: .4rem; color: var(--muted); }
+.import-guide a { color: var(--accent-dark); }

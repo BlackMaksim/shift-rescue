@@ -55,12 +55,27 @@ The solver filters candidates by skills, availability, cancellation and locks. I
 
 The default search budget is 50,000 nodes and 250 ms. A completed search can prove the minimum or establish that no valid repair exists. A search that reaches a limit may return a verified proposal whose minimum remains unproven, or report that it stopped before finding a valid proposal. Every candidate the coordinator sees passes a separate validation of coverage, eligibility, locks and overlaps. The validator recomputes the change count from the original roster to catch assignment or counting bugs in the solver.
 
-The app runs on loopback with a fixed demo roster. Select any number of cancellations and run one search across the whole roster. Forms and results work with server-rendered HTML.
+The app runs on loopback. The repair screen uses a fixed demo roster. Select any number of cancellations and run one search across the whole roster. Forms and results work with server-rendered HTML.
+
+## Check a CSV roster
+
+Open **Import a roster**, enter an event name and time zone, and choose the three CSV files. **Check files** validates the roster and renders a preview with assignment counts. The preview is request-scoped. Saved events and repair from the imported preview are planned for the next increment.
+
+Download the example files from the import page and use America/Chicago. Each file must be UTF-8 and at most 128 KiB. Keep the column order shown in the examples. Use stable IDs in place of row numbers and separate multiple skills with a pipe character.
+
+| File | Columns |
+| --- | --- |
+| [volunteers.csv](src/main/resources/static/import-examples/volunteers.csv) | volunteer_id, display_name, skills |
+| [shifts.csv](src/main/resources/static/import-examples/shifts.csv) | shift_id, role, start_at, end_at, required_skills, assigned_volunteer_id |
+| [availability.csv](src/main/resources/static/import-examples/availability.csv) | volunteer_id, shift_id |
+
+The preview accepts at most 100 volunteers and 100 shifts for one local date and one UTC offset. Enter each timestamp to the minute with an offset, for example 2026-11-18T10:00-06:00. The offset must match the event time zone at that timestamp. List each permitted volunteer–shift pair in availability.csv, including the original assignees. Each shift starts with one eligible assignee. An error identifies the file, CSV record and field where applicable.
 
 ## Code map
 
 | Area | Entry point |
 | --- | --- |
+| CSV upload and validation | [RosterImportController](src/main/java/com/shiftrescue/web/RosterImportController.java) and [RosterCsvImport](src/main/java/com/shiftrescue/rosterimport/RosterCsvImport.java) |
 | Sample event and assignments | [DemoRosterFactory](src/main/java/com/shiftrescue/demo/DemoRosterFactory.java) |
 | Requests and form validation | [HomeController](src/main/java/com/shiftrescue/web/HomeController.java) and [ScenarioForm](src/main/java/com/shiftrescue/web/ScenarioForm.java) |
 | Current roster and cancellation | [Scenario](src/main/java/com/shiftrescue/domain/Scenario.java) |

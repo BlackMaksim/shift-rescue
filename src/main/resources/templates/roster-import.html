@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Import a roster · ShiftRescue</title>
+    <link rel="stylesheet" href="/shift-rescue.css">
+</head>
+<body>
+<header class="masthead">
+    <div class="frame masthead-inner">
+        <span class="wordmark-icon" aria-hidden="true"></span>
+        <h1>ShiftRescue</h1>
+        <a class="page-link" href="/">Back to demo</a>
+    </div>
+</header>
+<main class="frame">
+    <header class="event">
+        <h2>Import a roster</h2>
+        <p>Check the volunteers, shifts and availability before using a new roster.</p>
+    </header>
+    <div class="workspace">
+        <form class="panel import-form" method="post" action="/import" enctype="multipart/form-data">
+            <div>
+                <label for="eventName">Event name</label>
+                <input type="text" id="eventName" name="eventName" maxlength="100" required th:value="${eventName}">
+            </div>
+            <div>
+                <label for="timeZone">Event time zone</label>
+                <input type="text" id="timeZone" name="timeZone" placeholder="America/Chicago" maxlength="100" required th:value="${timeZone}">
+            </div>
+            <div>
+                <label for="volunteers">Volunteers CSV</label>
+                <input type="file" id="volunteers" name="volunteers" accept=".csv,text/csv" required>
+            </div>
+            <div>
+                <label for="shifts">Shifts CSV</label>
+                <input type="file" id="shifts" name="shifts" accept=".csv,text/csv" required>
+            </div>
+            <div>
+                <label for="availability">Availability CSV</label>
+                <input type="file" id="availability" name="availability" accept=".csv,text/csv" required>
+            </div>
+            <button class="primary" type="submit">Check files</button>
+        </form>
+        <div class="schedule">
+            <section class="notice notice-error" th:if="${errorMessage}" role="alert">
+                <h2>Check the import</h2>
+                <p th:text="${errorMessage}"></p>
+                <p>Choose the three files again after making corrections.</p>
+            </section>
+            <section class="panel roster" th:if="${preview}" aria-labelledby="preview-title">
+                <header class="roster-header">
+                    <div>
+                        <h2 id="preview-title" th:text="${preview.name()}"></h2>
+                        <p class="scenario-summary" th:text="|${preview.date()} · ${preview.zone()}|"></p>
+                        <p>Validated preview. Uploads are discarded after this request.</p>
+                    </div>
+                    <p class="coverage" th:text="|${preview.roster().volunteers().size()} volunteers · ${preview.roster().originalAssignment().size()} assignments|"></p>
+                </header>
+                <div class="table-scroll" tabindex="0" role="region" aria-label="Imported roster">
+                    <table>
+                        <thead><tr><th scope="col">Role</th><th scope="col">Time</th><th scope="col">Assigned</th></tr></thead>
+                        <tbody>
+                        <tr th:each="slot : ${preview.roster().slots()}">
+                            <th scope="row" th:text="${slot.role()}"></th>
+                            <td class="slot-time" th:text="|${slot.start()}–${slot.end()}|"></td>
+                            <td th:text="${preview.roster().volunteer(preview.roster().originalAssignment().get(slot.id())).displayName()}"></td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+            <section class="panel import-guide">
+                <h2>CSV examples</h2>
+                <p>Use UTF-8, keep the column order, and include a date, time and UTC offset for every shift. Each event covers one local day and one UTC offset.</p>
+                <ul>
+                    <li><a href="/import-examples/volunteers.csv" download>volunteers.csv</a></li>
+                    <li><a href="/import-examples/shifts.csv" download>shifts.csv</a></li>
+                    <li><a href="/import-examples/availability.csv" download>availability.csv</a></li>
+                </ul>
+                <p>The example files use <strong>America/Chicago</strong>.</p>
+            </section>
+        </div>
+    </div>
+</main>
+</body>
+</html>

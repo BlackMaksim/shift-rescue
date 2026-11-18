@@ -57,7 +57,20 @@ public final class Roster {
         Scenario baseline = new Scenario(this, Set.of(), Set.of());
         List<Violation> violations = AssignmentValidator.validateComplete(baseline, this.originalAssignment);
         if (!violations.isEmpty()) {
-            throw new IllegalArgumentException("Invalid original assignment. " + violations.getFirst().message());
+            throw new InvalidOriginalAssignment(violations.getFirst());
+        }
+    }
+
+    public static final class InvalidOriginalAssignment extends IllegalArgumentException {
+        private final Violation violation;
+
+        private InvalidOriginalAssignment(Violation violation) {
+            super("Invalid original assignment. " + violation.message());
+            this.violation = violation;
+        }
+
+        public Violation violation() {
+            return violation;
         }
     }
 
