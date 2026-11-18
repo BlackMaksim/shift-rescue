@@ -12,17 +12,21 @@
     <div class="frame masthead-inner">
         <span class="wordmark-icon" aria-hidden="true"></span>
         <h1>ShiftRescue</h1>
-        <a class="page-link" href="/import">Import a roster</a>
+        <nav class="page-link" aria-label="Roster navigation">
+            <a href="/import">Import a roster</a>
+            <a th:if="${canSave}" href="/events">Saved events</a>
+        </nav>
     </div>
 </header>
 <main class="frame">
     <header class="event">
         <h2 th:text="${event}"></h2>
-        <p>Repair a volunteer roster after a last-minute cancellation.</p>
+        <p th:if="${eventDetails.isEmpty()}">Repair a volunteer roster after a last-minute cancellation.</p>
+        <p th:unless="${eventDetails.isEmpty()}" th:text="${eventDetails}"></p>
     </header>
 
     <div class="workspace">
-        <form class="panel scenario" method="post" action="/scenario" aria-labelledby="scenario-heading">
+        <form class="panel scenario" method="post" th:action="${scenarioAction}" aria-labelledby="scenario-heading">
             <h2 id="scenario-heading">Scenario</h2>
             <fieldset>
                 <legend>Who cancelled?</legend>
@@ -47,7 +51,7 @@
                 <button type="submit" name="action" value="update">Update scenario</button>
                 <button class="primary" type="submit" name="action" value="repair">Find repair</button>
             </div>
-            <a class="reset" href="/">Reset demo</a>
+            <a class="reset" th:href="${resetPath}" th:text="${eventDetails.isEmpty() ? 'Reset demo' : 'Reset scenario'}"></a>
 
             <section class="direct" th:unless="${vacancies.isEmpty()}">
                 <h3>Try a direct replacement</h3>

@@ -1,21 +1,42 @@
 package com.shiftrescue.web;
 
+import com.shiftrescue.event.EventRosterStore;
 import com.shiftrescue.rosterimport.RosterCsvImport;
 import com.shiftrescue.rosterimport.RosterCsvImport.InvalidImport;
+import com.shiftrescue.rosterimport.RosterCsvImport.Preview;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
 import java.io.IOException;
+import java.time.Duration;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+import org.springframework.dao.DataAccessException;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.TransactionException;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartHttpServletRequest;
+import org.springframework.web.util.WebUtils;
 
 @Controller
 class RosterImportController {
+    private static final String DRAFT_KEY = RosterImportController.class.getName() + ".draft";
+    private static final Duration DRAFT_LIFETIME = Duration.ofMinutes(15);
+    private static final System.Logger LOG = System.getLogger(RosterImportController.class.getName());
+    private final Optional<EventRosterStore> events;
+
+    RosterImportController(Optional<EventRosterStore> events) {
+        this.events = events;
+    }
+
     @GetMapping("/import")
-    String form() {
+    String form(Model model) {
+        model.addAttribute("canSave", events.isPresent());
         return "roster-import";
     }
 
@@ -26,15 +47,58 @@ class RosterImportController {
         model.addAttribute("eventName", eventName.length() <= 100 ? eventName : "");
         model.addAttribute("timeZone", timeZone.length() <= 100 ? timeZone : "");
         try {
-            model.addAttribute("preview", RosterCsvImport.preview(eventName, timeZone,
+            Preview preview = RosterCsvImport.preview(eventName, timeZone,
                     read(request, "volunteers", "volunteers.csv"),
                     read(request, "shifts", "shifts.csv"),
-                    read(request, "availability", "availability.csv")));
+                    read(request, "availability", "availability.csv"));
+            model.addAttribute("preview", preview);
+            if (events.isPresent()) {
+                var draft = new Draft(UUID.randomUUID(), preview, Instant.now().plus(DRAFT_LIFETIME));
+                HttpSession session = request.getSession();
+                synchronized (WebUtils.getSessionMutex(session)) {
+                    session.setAttribute(DRAFT_KEY, draft);
+                }
+                model.addAttribute("draftId", draft.id());
+            }
         } catch (InvalidImport | UploadProblem failure) {
             response.setStatus(HttpServletResponse.SC_BAD_REQUEST);
             model.addAttribute("errorMessage", failure.getMessage());
         }
-        return "roster-import";
+        return form(model);
+    }
+
+    @PostMapping("/import/confirm")
+    String confirm(@RequestParam UUID draftId, HttpServletRequest request, Model model, HttpServletResponse response) {
+        if (events.isEmpty()) {
+            response.setStatus(HttpServletResponse.SC_NOT_FOUND);
+            return form(model);
+        }
+        HttpSession session = request.getSession(false);
+        Draft draft = session == null ? null : (Draft) session.getAttribute(DRAFT_KEY);
+        if (draft == null || !draft.id().equals(draftId) || !draft.expiresAt().isAfter(Instant.now())) {
+            response.setStatus(HttpServletResponse.SC_CONFLICT);
+            model.addAttribute("errorMessage", "This preview expired or was replaced. Check the files again before saving.");
+            return form(model);
+        }
+
+        try {
+            events.orElseThrow().create(draft.id(), draft.preview());
+        } catch (DataAccessException | TransactionException failure) {
+            LOG.log(System.Logger.Level.ERROR, "Could not save imported event " + draftId + " ("
+                    + failure.getClass().getSimpleName() + ")");
+            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            model.addAttribute("preview", draft.preview());
+            model.addAttribute("draftId", draft.id());
+            model.addAttribute("errorMessage", "The event could not be saved. Try again.");
+            return form(model);
+        }
+
+        synchronized (WebUtils.getSessionMutex(session)) {
+            if (session.getAttribute(DRAFT_KEY) == draft) {
+                session.removeAttribute(DRAFT_KEY);
+            }
+        }
+        return "redirect:/events/" + draft.id();
     }
 
     private byte[] read(MultipartHttpServletRequest request, String field, String fileName) {
@@ -52,6 +116,8 @@ class RosterImportController {
             throw new UploadProblem(fileName + ". The upload could not be read. Choose the file again.");
         }
     }
+
+    private record Draft(UUID id, Preview preview, Instant expiresAt) {}
 
     private static final class UploadProblem extends RuntimeException {
         UploadProblem(String message) {

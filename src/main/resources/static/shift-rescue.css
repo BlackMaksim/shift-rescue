@@ -308,3 +308,10 @@ tbody th { font-weight: 650; }
 
 .import-guide p { margin-top: .4rem; color: var(--muted); }
 .import-guide a { color: var(--accent-dark); }
+
+nav.page-link { display: flex; flex-wrap: wrap; gap: .4rem .8rem; }
+nav.page-link a { color: inherit; }
+.confirm-import { margin-top: .75rem; }
+.event-list { list-style: none; padding: 0; margin: 0; }
+.event-list li + li { border-top: 1px solid var(--line); margin-top: .65rem; padding-top: .65rem; }
+.event-list li span { display: block; }

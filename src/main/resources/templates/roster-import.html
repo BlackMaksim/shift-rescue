@@ -11,7 +11,10 @@
     <div class="frame masthead-inner">
         <span class="wordmark-icon" aria-hidden="true"></span>
         <h1>ShiftRescue</h1>
-        <a class="page-link" href="/">Back to demo</a>
+        <nav class="page-link" aria-label="Roster navigation">
+            <a href="/">Back to demo</a>
+            <a th:if="${canSave}" href="/events">Saved events</a>
+        </nav>
     </div>
 </header>
 <main class="frame">
@@ -47,14 +50,19 @@
             <section class="notice notice-error" th:if="${errorMessage}" role="alert">
                 <h2>Check the import</h2>
                 <p th:text="${errorMessage}"></p>
-                <p>Choose the three files again after making corrections.</p>
+                <p th:unless="${draftId}">Choose the three files again after making corrections.</p>
             </section>
             <section class="panel roster" th:if="${preview}" aria-labelledby="preview-title">
                 <header class="roster-header">
                     <div>
                         <h2 id="preview-title" th:text="${preview.name()}"></h2>
                         <p class="scenario-summary" th:text="|${preview.date()} · ${preview.zone()}|"></p>
-                        <p>Validated preview. Uploads are discarded after this request.</p>
+                        <p th:unless="${draftId}">Validated preview. Uploads are discarded after this request.</p>
+                        <p th:if="${draftId}">Confirm to save this roster as a new event.</p>
+                        <form th:if="${draftId}" class="confirm-import" method="post" action="/import/confirm">
+                            <input type="hidden" name="draftId" th:value="${draftId}">
+                            <button class="primary" type="submit">Save event</button>
+                        </form>
                     </div>
                     <p class="coverage" th:text="|${preview.roster().volunteers().size()} volunteers · ${preview.roster().originalAssignment().size()} assignments|"></p>
                 </header>

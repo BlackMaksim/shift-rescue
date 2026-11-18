@@ -103,7 +103,7 @@ public final class RosterCsvImport {
                 entry.getKey(), entry.getValue().name(), entry.getValue().skills(),
                 entry.getValue().availability())).toList();
         try {
-            return new Preview(name, date, zone, new Roster(new ArrayList<>(slots.values()), volunteers, assignments));
+            return new Preview(name, date, zone, offset, new Roster(new ArrayList<>(slots.values()), volunteers, assignments));
         } catch (Roster.InvalidOriginalAssignment failure) {
             var violation = failure.violation();
             int index = new ArrayList<>(slots.keySet()).indexOf(violation.slotId());
@@ -165,7 +165,7 @@ public final class RosterCsvImport {
         return value;
     }
 
-    public record Preview(String name, LocalDate date, ZoneId zone, Roster roster) {}
+    public record Preview(String name, LocalDate date, ZoneId zone, ZoneOffset offset, Roster roster) {}
 
     public static final class InvalidImport extends IllegalArgumentException {
         InvalidImport(String message) {

@@ -59,7 +59,7 @@ The app runs on loopback. The repair screen uses a fixed demo roster. Select any
 
 ## Check a CSV roster
 
-Open **Import a roster**, enter an event name and time zone, and choose the three CSV files. **Check files** validates the roster and renders a preview with assignment counts. The preview is request-scoped. Saved events and repair from the imported preview are planned for the next increment.
+Open **Import a roster**, enter an event name and time zone, and choose the three CSV files. **Check files** validates the roster and renders a preview with assignment counts. In demo mode the preview lasts for the request. The PostgreSQL profile adds an explicit Save event step.
 
 Download the example files from the import page and use America/Chicago. Each file must be UTF-8 and at most 128 KiB. Keep the column order shown in the examples. Use stable IDs in place of row numbers and separate multiple skills with a pipe character.
 
@@ -71,10 +71,28 @@ Download the example files from the import page and use America/Chicago. Each fi
 
 The preview accepts at most 100 volunteers and 100 shifts for one local date and one UTC offset. Enter each timestamp to the minute with an offset, for example 2026-11-18T10:00-06:00. The offset must match the event time zone at that timestamp. List each permitted volunteer–shift pair in availability.csv, including the original assignees. Each shift starts with one eligible assignee. An error identifies the file, CSV record and field where applicable.
 
+## Save events locally with PostgreSQL
+
+Start a local PostgreSQL instance and create a dedicated database with a role that can create tables in its schema. The application runs Flyway migrations on startup. Keep this profile on loopback. User accounts and event permissions are planned for the closed pilot.
+
+In PowerShell, set the connection in the same terminal. The database and role names below are examples. Use the credentials for your local database.
+
+```powershell
+$env:SHIFTRESCUE_DB_URL = 'jdbc:postgresql://127.0.0.1:5432/shiftrescue'
+$env:SHIFTRESCUE_DB_USER = 'shiftrescue'
+$env:SHIFTRESCUE_DB_PASSWORD = (Get-Credential -UserName $env:SHIFTRESCUE_DB_USER -Message 'Local PostgreSQL').GetNetworkCredential().Password
+java -jar target/shift-rescue-0.1.0.jar --spring.profiles.active=postgres --server.port=8081
+```
+
+Open [local import on port 8081](http://127.0.0.1:8081/import). Check the files and review the assignments, then choose **Save event** within 15 minutes in the same browser session. The validated roster is saved as a new version-1 event. Open **Saved events** to return to it after restarting the app. Its repair screen previews proposals against that event's assignments. Change approval and the assignment history come in a later increment.
+
+The default profile supports the demo and request-scoped CSV preview without a database. To run integration tests against PostgreSQL, point the same variables at a **disposable test database**, set SHIFTRESCUE_DB_TEST to 1, and run Maven verify. Those tests create synthetic events and exercise rollback.
+
 ## Code map
 
 | Area | Entry point |
 | --- | --- |
+| Saved events and initial schema | [EventRosterStore](src/main/java/com/shiftrescue/event/EventRosterStore.java) and [Flyway migration](src/main/resources/db/migration/V1__create_event_rosters.sql) |
 | CSV upload and validation | [RosterImportController](src/main/java/com/shiftrescue/web/RosterImportController.java) and [RosterCsvImport](src/main/java/com/shiftrescue/rosterimport/RosterCsvImport.java) |
 | Sample event and assignments | [DemoRosterFactory](src/main/java/com/shiftrescue/demo/DemoRosterFactory.java) |
 | Requests and form validation | [HomeController](src/main/java/com/shiftrescue/web/HomeController.java) and [ScenarioForm](src/main/java/com/shiftrescue/web/ScenarioForm.java) |
