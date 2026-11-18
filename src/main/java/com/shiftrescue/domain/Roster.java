@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 public final class Roster {
@@ -55,7 +54,7 @@ public final class Roster {
             orderedAssignment.put(slot.id(), supplied.get(slot.id()));
         }
         this.originalAssignment = Collections.unmodifiableMap(orderedAssignment);
-        Scenario baseline = new Scenario(this, Optional.empty(), Set.of());
+        Scenario baseline = new Scenario(this, Set.of(), Set.of());
         List<Violation> violations = AssignmentValidator.validateComplete(baseline, this.originalAssignment);
         if (!violations.isEmpty()) {
             throw new IllegalArgumentException("Invalid original assignment. " + violations.getFirst().message());

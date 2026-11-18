@@ -27,7 +27,7 @@ class RepairSolverTest {
 
     @Test
     void provesDemoChainAndKeepsUnaffectedAssignments() {
-        Scenario alex = new Scenario(demo, Optional.of("alex"), Set.of());
+        Scenario alex = new Scenario(demo, Set.of("alex"), Set.of());
         RepairResult result = service.repair(alex, GENEROUS);
         assertThat(result.status()).isEqualTo(Status.OPTIMAL);
         assertThat(result.proposal().orElseThrow()).isEqualTo(new Proposal(Map.of(
@@ -39,8 +39,8 @@ class RepairSolverTest {
 
     @Test
     void repeatedRequestsKeepOriginalAndFarahScenariosIndependent() {
-        Scenario original = new Scenario(demo, Optional.empty(), Set.of());
-        Scenario farah = new Scenario(demo, Optional.of("farah"), Set.of());
+        Scenario original = new Scenario(demo, Set.of(), Set.of());
+        Scenario farah = new Scenario(demo, Set.of("farah"), Set.of());
         var initial = service.repair(original, GENEROUS);
         assertThat(initial.status()).isEqualTo(Status.OPTIMAL);
         assertThat(initial.proposal().orElseThrow()).isEqualTo(new Proposal(demo.originalAssignment(), 0));
@@ -54,19 +54,37 @@ class RepairSolverTest {
     @Test
     void distinguishesStaticContradictionsFromAnInterruptedAndACompletedSearch() {
         SearchLimits zero = new SearchLimits(0, 0);
-        var lockedVacancy = service.repair(new Scenario(demo, Optional.of("alex"), Set.of("desk")), zero);
+        var lockedVacancy = service.repair(new Scenario(demo, Set.of("alex"), Set.of("desk")), zero);
         assertThat(lockedVacancy.status()).isEqualTo(Status.INFEASIBLE);
         assertThat(lockedVacancy.reason().orElseThrow()).contains("Help desk", "Alex", "locked");
         assertThat(lockedVacancy.visitedNodes()).isZero();
-        var noCandidate = service.repair(new Scenario(demo, Optional.of("eli"), Set.of()), zero);
+        var noCandidate = service.repair(new Scenario(demo, Set.of("eli"), Set.of()), zero);
         assertThat(noCandidate.status()).isEqualTo(Status.INFEASIBLE);
         assertThat(noCandidate.reason().orElseThrow()).contains("Setup");
 
-        Scenario lockedChain = new Scenario(demo, Optional.of("alex"), Set.of("registration"));
+        Scenario lockedChain = new Scenario(demo, Set.of("alex"), Set.of("registration"));
         assertThat(service.repair(lockedChain, zero).status()).isEqualTo(Status.UNFINISHED);
         var proved = service.repair(lockedChain, GENEROUS);
         assertThat(proved.status()).isEqualTo(Status.INFEASIBLE);
         assertThat(proved.proposal()).isEmpty();
+    }
+
+    @Test
+    void cannotAssignOneVolunteerToTwoOverlappingVacancies() {
+        var start = LocalTime.of(9, 0);
+        var end = LocalTime.of(10, 0);
+        var slots = List.of(new ShiftSlot("a", "A", start, end, Set.of()),
+                new ShiftSlot("b", "B", start, end, Set.of()));
+        var volunteers = List.of(new Volunteer("x", "X", Set.of(), Set.of("a")),
+                new Volunteer("y", "Y", Set.of(), Set.of("b")),
+                new Volunteer("z", "Z", Set.of(), Set.of("a", "b")));
+        var roster = new Roster(slots, volunteers, Map.of("a", "x", "b", "y"));
+        var scenario = new Scenario(roster, Set.of("x", "y"), Set.of());
+
+        assertThat(scenario.currentAssignment()).isEmpty();
+        var result = service.repair(scenario, GENEROUS);
+        assertThat(result.status()).isEqualTo(Status.INFEASIBLE);
+        assertThat(result.proposal()).isEmpty();
     }
 
     private static Scenario twoSlots(Set<String> spareAvailability) {
@@ -78,7 +96,7 @@ class RepairSolverTest {
                 new Volunteer("y", "Y", Set.of(), Set.of("a", "b")),
                 new Volunteer("w", "W", Set.of(), Set.of("b")),
                 new Volunteer("z", "Z", Set.of(), spareAvailability));
-        return new Scenario(new Roster(slots, people, Map.of("a", "x", "b", "y")), Optional.of("x"), Set.of());
+        return new Scenario(new Roster(slots, people, Map.of("a", "x", "b", "y")), Set.of("x"), Set.of());
     }
 
     private static RepairResult bounded(Scenario scenario, long nodes) {
@@ -146,7 +164,7 @@ class RepairSolverTest {
 
     @Test
     void serviceSuppressesInvalidAssignmentAndWrongCost() {
-        Scenario original = new Scenario(demo, Optional.empty(), Set.of());
+        Scenario original = new Scenario(demo, Set.of(), Set.of());
         for (Proposal bad : List.of(new Proposal(Map.of(), 0), new Proposal(demo.originalAssignment(), 1))) {
             var serviceWithBadSearch = new RepairService((scenario, limits) -> new RepairResult(
                     Status.FEASIBLE_UNPROVEN, Optional.of(bad), Optional.empty(), 2, 1));

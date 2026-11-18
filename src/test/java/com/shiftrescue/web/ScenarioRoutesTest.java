@@ -16,8 +16,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class ScenarioRoutesTest {
     @Autowired MockMvc mvc;
 
-    private MockHttpServletRequestBuilder scenario(String action, String person) {
-        return post("/scenario").param("action", action).param("cancelledVolunteerId", person);
+    private MockHttpServletRequestBuilder scenario(String action, String... people) {
+        return post("/scenario").param("action", action).param("cancelledVolunteerId", people);
     }
 
     @Test
@@ -64,7 +64,7 @@ class ScenarioRoutesTest {
     void rejectsMalformedAndStaleSubmissionsWithAResetLink() throws Exception {
         var requests = java.util.List.of(
                 scenario("try", "farah").param("vacantSlotId", "desk").param("candidateVolunteerId", "bea"),
-                scenario("update", "nobody"), scenario("update", "alex").param("cancelledVolunteerId", "bea"),
+                scenario("update", "nobody"), scenario("update", "alex", "alex"), scenario("update", "", "bea"),
                 scenario("update", "").param("lockedSlotIds", "desk", "desk"),
                 scenario("update", "").param("lockedSlotIds", "unknown"), scenario("repair", "x".repeat(65)),
                 scenario("try", "alex").param("vacantSlotId", "desk"), scenario("unknown", ""),
@@ -74,6 +74,32 @@ class ScenarioRoutesTest {
                     .andExpect(content().string(containsString("Scenario error")))
                     .andExpect(content().string(containsString("Reset demo")));
         }
+    }
+
+    @Test
+    void repairsTwoCancellationsTogetherAndKeepsTheSelections() throws Exception {
+        mvc.perform(scenario("update", "farah", "alex")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Alex, Farah cancelled")))
+                .andExpect(content().string(containsString("4 of 6 slots currently covered.")));
+        mvc.perform(scenario("repair", "alex", "farah")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Minimum: 4 changed slots.")))
+                .andExpect(content().string(containsString("Verified. 6 of 6 slots covered.")))
+                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"alex\" checked.*")))
+                .andExpect(content().string(matchesPattern("(?s).*name=\"cancelledVolunteerId\" value=\"farah\" checked.*")))
+                .andExpect(model().attribute("cancelledIds", java.util.Set.of("alex", "farah")));
+        mvc.perform(scenario("repair", "alex", "bea")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("No valid repair with these constraints.")))
+                .andExpect(content().string(not(containsString(">Proposed<"))));
+        mvc.perform(scenario("repair", "alex", "farah").param("lockedSlotIds", "desk"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Help desk is locked to Alex, who cancelled.")));
+        mvc.perform(scenario("try", "alex", "farah").param("vacantSlotId", "registration")
+                        .param("candidateVolunteerId", "hana"))
+                .andExpect(status().isBadRequest())
+                .andExpect(model().attribute("cancelledIds", java.util.Set.of("alex", "farah")));
+        mvc.perform(get("/")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("6 of 6 slots currently covered.")))
+                .andExpect(model().attribute("cancelledIds", java.util.Set.of()));
     }
 
     @Test

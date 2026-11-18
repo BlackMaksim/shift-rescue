@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -105,14 +104,14 @@ class RosterTest {
     void keepsLocksAndOriginalAssignmentWhenCancellationRemovesTwoSlots() {
         Roster roster = new Roster(List.of(FIRST, SECOND), List.of(ONE), Map.of("first", "one", "second", "one"));
         Set<String> locks = new HashSet<>(Set.of("first"));
-        Scenario scenario = new Scenario(roster, Optional.of("one"), locks);
+        Scenario scenario = new Scenario(roster, Set.of("one"), locks);
         locks.clear();
 
         assertThat(scenario.lockedSlotIds()).containsExactly("first");
         assertThat(scenario.currentAssignment()).isEmpty();
         assertThat(roster.originalAssignment()).isEqualTo(Map.of("first", "one", "second", "one"));
-        assertThatIllegalArgumentException().isThrownBy(() -> new Scenario(roster, Optional.of("unknown"), Set.of()));
-        assertThatIllegalArgumentException().isThrownBy(() -> new Scenario(roster, Optional.empty(), Set.of("unknown")));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Scenario(roster, Set.of("unknown"), Set.of()));
+        assertThatIllegalArgumentException().isThrownBy(() -> new Scenario(roster, Set.of(), Set.of("unknown")));
     }
 
     private static ShiftSlot slot(String id, int start, int end) {

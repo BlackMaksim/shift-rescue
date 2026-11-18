@@ -72,7 +72,14 @@ class RepairOracleTest {
             people.add(new Volunteer("p" + i, "Person " + i, Set.of(), available));
         }
         Roster roster = new Roster(slots, people, baseline);
-        Optional<String> cancellation = sample % 7 == 0 ? Optional.empty() : Optional.of("p" + random.nextInt(count));
+        Set<String> cancellation = new HashSet<>();
+        if (sample % 7 != 0) {
+            int first = random.nextInt(count);
+            cancellation.add("p" + first);
+            if (sample % 2 == 0) {
+                cancellation.add("p" + (first + 1) % count);
+            }
+        }
         return new Scenario(roster, cancellation, locks);
     }
 }

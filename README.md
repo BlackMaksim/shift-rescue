@@ -5,7 +5,7 @@ When a volunteer cancels just before an event, filling the vacant slot can requi
 ## 90–120 second demo
 
 1. Open the roster and point out the six covered slots. Alex is assigned to Help desk from 10:00 to 11:00.
-2. Select **Alex** under **Volunteer who cancelled** and choose **Update scenario**. Help desk becomes **Uncovered** and coverage drops to five out of six.
+2. Select **Alex** under **Who cancelled?** and choose **Update scenario**. Help desk becomes **Uncovered** and coverage drops to five out of six.
 3. Under **Try a direct replacement**, choose **Dev** for Help desk. Dev is missing the support skill. Try **Bea** to see why her Registration assignment overlaps with Help desk.
 4. Choose **Find repair**. The verified minimum is three changes. Bea moves to Help desk, Chen moves to Registration, and Dev covers AV. The original and proposed assignments are shown side by side.
 5. Tick **Registration** and choose **Find repair** again. The search proves there is no valid repair with that lock, because Bea must stay on Registration.
@@ -55,7 +55,7 @@ The solver filters candidates by skills, availability, cancellation and locks. I
 
 The default search budget is 50,000 nodes and 250 ms. A completed search can prove the minimum or establish that no valid repair exists. A search that reaches a limit may return a verified proposal whose minimum remains unproven, or report that it stopped before finding a valid proposal. Every candidate the coordinator sees passes a separate validation of coverage, eligibility, locks and overlaps. The validator recomputes the change count from the original roster to catch assignment or counting bugs in the solver.
 
-The app runs on loopback with a fixed demo roster and one cancellation per scenario. Forms and results work with server-rendered HTML.
+The app runs on loopback with a fixed demo roster. Select any number of cancellations and run one search across the whole roster. Forms and results work with server-rendered HTML.
 
 ## Code map
 
@@ -77,8 +77,8 @@ The app runs on loopback with a fixed demo roster and one cancellation per scena
 2. `RepairSolver.explore()` показує вибір наступного слоту, перебір волонтерів і відсікання дорожчих гілок.
 3. `AssignmentValidator.validateComplete()` показує перевірки, які `RepairService` виконує перед відображенням пропозиції.
 
-## Follow-up idea
+## Multiple cancellations
 
-Support multiple cancellations by replacing the optional volunteer ID in `Scenario` with a validated set of IDs and adding one checkbox per volunteer. Search and validation already go through `isCancelled(id)`, which would check membership in that set. Run one search across all open slots so candidates shared by overlapping slots are assigned consistently. The fixture gives two useful acceptance cases. Alex and Farah together should require four changes, while Alex and Bea together should leave Help desk without an eligible candidate.
+Select Alex and Farah to uncover Help desk and Floor support. A verified repair changes four assignments. Select Alex and Bea to see that Help desk has no eligible replacement.
 
 See the [implementation plan](docs/IMPLEMENTATION_PLAN.md) and [progress checkpoint](docs/PROGRESS.md).

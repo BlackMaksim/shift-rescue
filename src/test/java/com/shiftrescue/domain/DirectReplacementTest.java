@@ -3,7 +3,6 @@ package com.shiftrescue.domain;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import com.shiftrescue.demo.DemoRosterFactory;
@@ -20,7 +19,7 @@ class DirectReplacementTest {
 
     @Test
     void explainsMissingSkillOverlapAndUnavailableSlotSeparately() {
-        Scenario cancelledAlex = new Scenario(demo, Optional.of("alex"), Set.of());
+        Scenario cancelledAlex = new Scenario(demo, Set.of("alex"), Set.of());
         List<Violation> dev = validateDirectReplacement(cancelledAlex, "desk", "dev");
         assertThat(dev).extracting(Violation::code, Violation::slotId, Violation::volunteerId)
                 .containsExactly(tuple(Code.MISSING_SKILLS, "desk", "dev"));
@@ -40,7 +39,7 @@ class DirectReplacementTest {
 
     @Test
     void acceptsHanaForFloorSupportWithoutFillingTheVacancy() {
-        Scenario cancelledFarah = new Scenario(demo, Optional.of("farah"), Set.of());
+        Scenario cancelledFarah = new Scenario(demo, Set.of("farah"), Set.of());
         Map<String, String> before = cancelledFarah.currentAssignment();
 
         assertThat(validateDirectReplacement(cancelledFarah, "floor", "hana")).isEmpty();
@@ -50,7 +49,7 @@ class DirectReplacementTest {
 
     @Test
     void rejectsFilledAndLockedSlotsAndTheCancelledVolunteer() {
-        Scenario cancelledAlex = new Scenario(demo, Optional.of("alex"), Set.of());
+        Scenario cancelledAlex = new Scenario(demo, Set.of("alex"), Set.of());
         assertThat(validateDirectReplacement(cancelledAlex, "registration", "chen"))
                 .extracting(Violation::code, Violation::slotId)
                 .containsExactly(tuple(Code.SLOT_ALREADY_FILLED, "registration"));
@@ -58,7 +57,7 @@ class DirectReplacementTest {
                 .extracting(Violation::code, Violation::volunteerId)
                 .containsExactly(tuple(Code.CANCELLED_VOLUNTEER, "alex"));
 
-        Scenario cancelledAndLocked = new Scenario(demo, Optional.of("farah"), Set.of("floor"));
+        Scenario cancelledAndLocked = new Scenario(demo, Set.of("farah"), Set.of("floor"));
         List<Violation> locked = validateDirectReplacement(cancelledAndLocked, "floor", "hana");
         assertThat(locked).extracting(Violation::code, Violation::slotId, Violation::volunteerId)
                 .containsExactly(tuple(Code.LOCKED_SLOT_CHANGED, "floor", "hana"));
@@ -69,7 +68,7 @@ class DirectReplacementTest {
 
     @Test
     void rejectsUnknownIdsBeforeCheckingFit() {
-        Scenario cancelledAlex = new Scenario(demo, Optional.of("alex"), Set.of());
+        Scenario cancelledAlex = new Scenario(demo, Set.of("alex"), Set.of());
 
         assertThat(validateDirectReplacement(cancelledAlex, "unknown", "bea"))
                 .extracting(Violation::code, Violation::slotId)
@@ -89,7 +88,7 @@ class DirectReplacementTest {
         Volunteer lee = new Volunteer("lee", "Lee", Set.of(), Set.of("setup", "first", "second", "workshop"));
         Map<String, String> original = Map.of("setup", "lee", "first", "sam", "second", "sam", "workshop", "lee");
         Roster roster = new Roster(List.of(workshop, second, first, setup), List.of(sam, lee), original);
-        Scenario cancelledSam = new Scenario(roster, Optional.of("sam"), Set.of());
+        Scenario cancelledSam = new Scenario(roster, Set.of("sam"), Set.of());
 
         assertThat(validateDirectReplacement(cancelledSam, "first", "lee")).isEmpty();
         assertThat(validateDirectReplacement(cancelledSam, "second", "lee"))

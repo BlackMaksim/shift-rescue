@@ -4,7 +4,6 @@ import java.time.LocalTime;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.Set;
 
 import com.shiftrescue.demo.DemoRosterFactory;
@@ -22,7 +21,7 @@ class AssignmentValidatorTest {
 
     @Test
     void verifiesManualChainAndCountsChangesAgainstTheOriginal() {
-        Scenario scenario = new Scenario(demo, Optional.of("alex"), Set.of());
+        Scenario scenario = new Scenario(demo, Set.of("alex"), Set.of());
         Map<String, String> manualChain = Map.of(
                 "desk", "bea", "registration", "chen", "av", "dev",
                 "setup", "eli", "floor", "farah", "teardown", "gio");
@@ -43,7 +42,7 @@ class AssignmentValidatorTest {
         proposal.put("av", "unknown");
         proposal.put("unknown-slot", "alex");
 
-        assertThat(AssignmentValidator.validateComplete(new Scenario(demo, Optional.empty(), Set.of()), proposal))
+        assertThat(AssignmentValidator.validateComplete(new Scenario(demo, Set.of(), Set.of()), proposal))
                 .extracting(Violation::code, Violation::slotId, Violation::volunteerId)
                 .containsExactly(
                         tuple(Code.UNKNOWN_SLOT, "unknown-slot", "alex"),
@@ -58,12 +57,12 @@ class AssignmentValidatorTest {
         proposal.put("av", null);
 
         assertThatNullPointerException().isThrownBy(() -> AssignmentValidator.validateComplete(
-                new Scenario(demo, Optional.empty(), Set.of()), proposal));
+                new Scenario(demo, Set.of(), Set.of()), proposal));
     }
 
     @Test
     void rejectsCancelledPeopleAndChangesToLockedSlots() {
-        Scenario scenario = new Scenario(demo, Optional.of("alex"), Set.of("registration"));
+        Scenario scenario = new Scenario(demo, Set.of("alex"), Set.of("registration"));
         assertThat(AssignmentValidator.validateComplete(scenario, demo.originalAssignment()))
                 .extracting(Violation::code, Violation::slotId, Violation::volunteerId)
                 .containsExactly(tuple(Code.CANCELLED_VOLUNTEER, "desk", "alex"));
@@ -84,7 +83,7 @@ class AssignmentValidatorTest {
         Volunteer missingRadio = new Volunteer("partial", "Partial", Set.of("support"), Set.of("desk"));
         Volunteer unavailable = new Volunteer("unavailable", "Unavailable", Set.of("support", "radio"), Set.of());
         Roster roster = new Roster(List.of(desk), List.of(original, missingRadio, unavailable), Map.of("desk", "original"));
-        Scenario sameRoster = new Scenario(roster, Optional.empty(), Set.of());
+        Scenario sameRoster = new Scenario(roster, Set.of(), Set.of());
 
         assertThat(AssignmentValidator.validateComplete(sameRoster, Map.of("desk", "partial")))
                 .extracting(Violation::code, Violation::slotId, Violation::volunteerId)
@@ -103,7 +102,7 @@ class AssignmentValidatorTest {
         Volunteer lee = new Volunteer("lee", "Lee", Set.of(), Set.of("long"));
         Roster roster = new Roster(List.of(late, longSlot, early), List.of(sam, lee),
                 Map.of("early", "sam", "long", "lee", "late", "sam"));
-        Scenario scenario = new Scenario(roster, Optional.empty(), Set.of());
+        Scenario scenario = new Scenario(roster, Set.of(), Set.of());
 
         assertThat(AssignmentValidator.validateComplete(scenario, roster.originalAssignment())).isEmpty();
         assertThat(AssignmentValidator.validateComplete(scenario, Map.of("early", "sam", "long", "sam", "late", "sam")))
@@ -117,7 +116,7 @@ class AssignmentValidatorTest {
     void acceptsAnEmptyRoster() {
         Roster roster = new Roster(List.of(), List.of(), Map.of());
 
-        assertThat(AssignmentValidator.validateComplete(new Scenario(roster, Optional.empty(), Set.of()), Map.of())).isEmpty();
+        assertThat(AssignmentValidator.validateComplete(new Scenario(roster, Set.of(), Set.of()), Map.of())).isEmpty();
         assertThat(AssignmentValidator.countChangedSlots(roster, Map.of())).isZero();
     }
 }

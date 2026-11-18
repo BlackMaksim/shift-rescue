@@ -23,15 +23,19 @@
     <div class="workspace">
         <form class="panel scenario" method="post" action="/scenario" aria-labelledby="scenario-heading">
             <h2 id="scenario-heading">Scenario</h2>
-            <label for="cancelled">Volunteer who cancelled</label>
-            <select id="cancelled" name="cancelledVolunteerId">
-                <option value="">None</option>
-                <option th:each="person : ${roster.volunteers()}" th:value="${person.id()}"
-                        th:selected="${person.id() == cancelled}" th:text="${person.displayName()}"></option>
-            </select>
+            <fieldset>
+                <legend>Who cancelled?</legend>
+                <div class="checkbox-options">
+                    <label th:each="person : ${roster.volunteers()}">
+                        <input type="checkbox" name="cancelledVolunteerId" th:value="${person.id()}"
+                               th:checked="${cancelledIds.contains(person.id())}">
+                        <span th:text="${person.displayName()}"></span>
+                    </label>
+                </div>
+            </fieldset>
             <fieldset>
                 <legend>Keep original assignments for</legend>
-                <div class="lock-options">
+                <div class="checkbox-options">
                     <label th:each="slot : ${roster.slots()}">
                         <input type="checkbox" name="lockedSlotIds" th:value="${slot.id()}" th:checked="${locks.contains(slot.id())}">
                         <span th:text="${slot.role()}"></span>
@@ -88,7 +92,7 @@
                 <header class="roster-header">
                     <div>
                         <h2 id="roster-heading">Roster</h2>
-                        <p class="scenario-summary" th:text="${cancelled.isEmpty() ? 'No cancellation applied' : roster.volunteer(cancelled).displayName() + ' cancelled'}"></p>
+                        <p class="scenario-summary" th:text="${cancelledNames.isEmpty() ? 'No cancellation applied' : #strings.listJoin(cancelledNames, ', ') + ' cancelled'}"></p>
                     </div>
                     <p class="coverage" th:classappend="${vacancies.isEmpty() ? '' : 'coverage-gap'}"
                        th:text="|${current.size()} of ${roster.slots().size()} slots currently covered.|"></p>

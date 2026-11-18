@@ -1,7 +1,6 @@
 package com.shiftrescue.web;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 
 import com.shiftrescue.demo.DemoRosterFactory;
@@ -36,7 +35,7 @@ class HomeController {
 
     @GetMapping("/")
     String home(Model model) {
-        populate(model, new Scenario(roster, Optional.empty(), Set.of()));
+        populate(model, new Scenario(roster, Set.of(), Set.of()));
         return "index";
     }
 
@@ -48,6 +47,10 @@ class HomeController {
         } catch (ScenarioForm.InvalidForm invalid) {
             response.setStatus(400);
             model.addAttribute("errorMessage", invalid.getMessage());
+            if (invalid.scenario() != null) {
+                populate(model, invalid.scenario());
+                return "index";
+            }
             return home(model);
         }
         populate(model, form.scenario());
@@ -79,7 +82,11 @@ class HomeController {
         var current = scenario.currentAssignment();
         model.addAttribute("event", DemoRosterFactory.EVENT_NAME);
         model.addAttribute("roster", roster);
-        model.addAttribute("cancelled", scenario.cancelledVolunteerId().orElse(""));
+        model.addAttribute("cancelledIds", scenario.cancelledVolunteerIds());
+        model.addAttribute("cancelledNames", roster.volunteers().stream()
+                .filter(volunteer -> scenario.isCancelled(volunteer.id()))
+                .map(volunteer -> volunteer.displayName())
+                .toList());
         model.addAttribute("locks", scenario.lockedSlotIds());
         model.addAttribute("current", current);
         model.addAttribute("vacancies", roster.slots().stream().filter(slot -> !current.containsKey(slot.id())).toList());
